@@ -44,6 +44,18 @@ Successful activation retains at most five releases, protecting the active and i
 
 `electron:pack` / `electron:pack:dir` build the Windows NSIS installer **locally**, not in CI: `next build --webpack` → `electron:build` (compiles `electron/*.ts`) → `electron:stage` (stages the standalone Next runtime) → `electron-builder`. There is no automated desktop release pipeline; a packaged build is a manual, local action.
 
+## iOS build
+
+Run `npm run ios:sync` before building `ios/App/App.xcworkspace` in Xcode. This copies the configured server, native plugins and bundled recovery pages, then verifies that the generated runtime matches the source. `node --test scripts/verify-ios-runtime.test.mjs` exercises the stale-config and missing-asset failure cases. The generated `ios/App/App/capacitor.config.json` and `public` directory are build inputs even though Git ignores them; editing `capacitor.config.ts` alone does not update an installed app.
+
+For a production build, leave `CAPACITOR_SERVER_URL` unset. A local simulator test can explicitly set it to its fixture origin while syncing; sync again with it unset before creating a production artifact. `node scripts/verify-ios-runtime.mjs` checks the expected target and recovery assets without changing them.
+
+The iOS startup controller covers the initial document request only: it displays native loading UI, allows twenty foreground seconds for the remote document, then eight seconds for bundled recovery. An explicit Retry starts a new attempt without clearing login or POS data. Each document must carry the current native attempt marker before handoff; once the independent web startup guard or local recovery page owns the document, the native watchdog stops permanently. The web guard separately bounds React/CSS startup and keeps its retry screen usable without framework assets.
+
+On installed iOS, frontend Retry first refreshes the current document's same-origin preloaded startup scripts with cache-reloading GET requests, bounded to eight seconds, then reloads normally. This avoids WebKit reusing a failed bootstrap preload. If React and CSS become ready during that attempt, recovery stops without reloading the running app.
+
+Web deployment does not update the installed native controller or bundled files. Shipping this recovery change to an iPad requires a newly built iOS app through the existing signing/distribution process. Simulator tests and an unsigned build do not establish acceptance on every physical iPad model.
+
 ## Environment
 
 Copy `.env.example` → `.env.local` for local dev. Required: `NEXT_PUBLIC_BASE_URL`. Optional: `NEXT_PUBLIC_PRINTER_AGENT_URL` (defaults to `http://127.0.0.1:7777`), `NEXT_PUBLIC_PRINTER_AGENT_SECRET`, `NEXT_PUBLIC_SOCKET_URL` (defaults to the API URL). Production `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_API_URL`, and `NEXT_PUBLIC_BASE_URL` come from GitHub Secrets during the CI build because Next inlines public variables. The build also accepts optional GitHub Secrets `NEXT_PUBLIC_SOCKET_URL`, `NEXT_PUBLIC_PRINTER_AGENT_URL`, `NEXT_PUBLIC_PRINTER_AGENT_SECRET`, `NEXT_PUBLIC_BASE_PATH`, and `NEXT_PUBLIC_MOBILE_TCP_DEBUG`; absent/empty secrets stay unset so existing defaults still apply.

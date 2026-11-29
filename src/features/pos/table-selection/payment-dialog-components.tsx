@@ -118,8 +118,11 @@ export function PosNumpad({
   onExact: () => void;
   processing: boolean;
 }) {
-  const keepAmountFocus = (event: PointerEvent<HTMLButtonElement>) =>
-    event.preventDefault();
+  const keepAmountFocus = (event: PointerEvent<HTMLButtonElement>) => {
+    // WebKit suppresses the subsequent touch click when pointerdown is canceled.
+    // Only mouse input needs focus preservation for editing at the current caret.
+    if (event.pointerType === "mouse") event.preventDefault();
+  };
   const numberClass =
     "h-full min-h-11 min-w-0 rounded-lg text-lg font-semibold tabular-nums sm:text-2xl";
   const actionClass =

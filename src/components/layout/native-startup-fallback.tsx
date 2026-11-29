@@ -26,8 +26,10 @@ export function NativeStartupFallback({ language }: { language: Language }) {
           <span data-native-startup-content data-startup-copy="failed">{copy.failedTitle}</span>
           <span data-native-startup-content data-startup-copy="unsupported">{copy.unsupportedTitle}</span>
         </h1>
-        <p data-native-startup-content data-startup-copy="failed">{copy.failedBody}</p>
-        <p data-native-startup-content data-startup-copy="unsupported">{copy.unsupportedBody}</p>
+        <p data-native-startup-content data-startup-copy="failed" data-startup-platform="android">{copy.failedBody}</p>
+        <p data-native-startup-content data-startup-copy="failed" data-startup-platform="ios">{copy.iosFailedBody}</p>
+        <p data-native-startup-content data-startup-copy="unsupported" data-startup-platform="android">{copy.unsupportedBody}</p>
+        <p data-native-startup-content data-startup-copy="unsupported" data-startup-platform="ios">{copy.iosUnsupportedBody}</p>
         {/* Keep the text node present so early diagnostics only change its value. */}
         <p id="native-startup-version" data-native-startup-content suppressHydrationWarning>WebView</p>
         <button id="native-startup-retry" data-native-startup-content type="button">{copy.retry}</button>

@@ -18,7 +18,8 @@ const config: CapacitorConfig = {
     errorPath: "offline.html",
 
     androidScheme: "https",
-    iosScheme: "https",
+    // WKWebView reserves http/https; local recovery assets need its custom scheme.
+    iosScheme: "capacitor",
   },
 
   android: {

@@ -1,4 +1,6 @@
-const NATIVE_SCOPE = ":where(.capacitor-android, .capacitor-android *)";
+const ANDROID_SCOPE = ":where(.capacitor-android, .capacitor-android *)";
+const NATIVE_SCOPE = ":where(.capacitor-android, .capacitor-android *, .capacitor-ios, .capacitor-ios *)";
+const IOS_UNREGISTERED_SCOPE = ':where(.capacitor-ios[data-native-unregistered-properties="true"], .capacitor-ios[data-native-unregistered-properties="true"] *)';
 const PROPERTY_DEFAULTS_LAYER = "yummy-legacy-properties";
 const TRANSFORM_SUPPORT = "not ((translate: 0) and (rotate: 0deg) and (scale: 1))";
 const LEGACY_PARTS = {
@@ -198,19 +200,23 @@ function addUnregisteredPropertyDefaults(root, postcss) {
 
   const fallback = postcss.atRule({ name: "supports", params: "not selector(:where(*))" });
   const layer = postcss.atRule({ name: "layer", params: PROPERTY_DEFAULTS_LAYER });
+  const ios = postcss.atRule({ name: "layer", params: PROPERTY_DEFAULTS_LAYER });
   for (const { conditions, declarations } of groups.values()) {
-    const selectors = ["", "::before", "::after", "::backdrop"].map((pseudo) => `${NATIVE_SCOPE}${pseudo}`).join(", ");
-    let copy = postcss.rule({ selector: selectors }).append(declarations);
-    for (let index = conditions.length - 1; index >= 0; index -= 1) {
-      copy = postcss.atRule(conditions[index]).append(copy);
+    for (const [scope, target] of [[ANDROID_SCOPE, layer], [IOS_UNREGISTERED_SCOPE, ios]]) {
+      const selectors = ["", "::before", "::after", "::backdrop"].map((pseudo) => `${scope}${pseudo}`).join(", ");
+      let copy = postcss.rule({ selector: selectors }).append(declarations.map(declaration => declaration.clone()));
+      for (let index = conditions.length - 1; index >= 0; index -= 1) {
+        copy = postcss.atRule(conditions[index]).append(copy);
+      }
+      target.append(copy);
     }
-    layer.append(copy);
   }
   fallback.append(layer);
   // A normal reset must remain below every utility, including a fixture with
   // no Tailwind properties layer. Reserve a distinct lowest layer first; the
   // layer compiler lowers it for 83 while preserving the original cascade.
   root.prepend(fallback);
+  root.prepend(ios);
   root.prepend(postcss.atRule({ name: "layer", params: PROPERTY_DEFAULTS_LAYER }));
 }
 

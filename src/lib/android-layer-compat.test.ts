@@ -66,7 +66,7 @@ describe("Android cascade layer compatibility", () => {
     const { result, fallback } = await transform(input);
 
     const original = result.root.clone();
-    original.last?.remove();
+    original.walkAtRules("supports", rule => { if (rule.params === "not (color: revert-layer)") rule.remove(); });
     expect(original.toString()).toBe(postcss.parse(input).toString());
     let layers = 0;
     fallback.walkAtRules("layer", () => { layers++; });
@@ -169,9 +169,11 @@ describe("Android cascade layer compatibility", () => {
     expect(fallback.toString()).toContain("rgba(var(--legacy-primary-rgb), calc(var(--legacy-primary-alpha) * 0.45))");
   });
 
-  it("leaves unlayered CSS modules untouched", async () => {
+  it("preserves unlayered module CSS and keeps its extra cascade copy iOS-only", async () => {
     const input = ".landing { color: green; }";
     const result = await postcss([legacyWebViewLayers()]).process(input, { from: undefined });
-    expect(result.css).toBe(input);
+    expect(result.root.first?.toString()).toBe(input);
+    expect(result.root.last?.toString()).toContain(":where(.capacitor-ios, .capacitor-ios *)");
+    expect(result.root.last?.toString()).not.toContain("android-webview-compat");
   });
 });

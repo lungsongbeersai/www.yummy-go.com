@@ -955,7 +955,10 @@ export function PaymentDialogContent({
                           variant="outline"
                           data-pos-payment-quick-amount={amount}
                           className="h-11 min-w-28 shrink-0 snap-start px-3 font-semibold tabular-nums lg:h-12"
-                          onPointerDown={(event) => event.preventDefault()}
+                          onPointerDown={(event) => {
+                            // Canceling touch pointerdown prevents WebKit's click.
+                            if (event.pointerType === "mouse") event.preventDefault();
+                          }}
                           onClick={() => {
                             const value = formatCurrencyInput(
                               amount,

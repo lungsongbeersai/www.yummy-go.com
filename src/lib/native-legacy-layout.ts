@@ -16,11 +16,12 @@ function hasFlexGap() {
   return supported;
 }
 
-/** Native-only support for engines without flex gaps and aspect-ratio.
+/** Native Android/iOS support for engines without flex gaps and aspect-ratio.
  * Each flex/aspect owner updates only its own styles. Opening a portal must not
  * restore, remeasure and rewrite every product already visible behind it. */
 export function installNativeLegacyLayout() {
-  if (!document.documentElement.classList.contains("capacitor-android")) return () => {};
+  const classes = document.documentElement.classList;
+  if (!classes.contains("capacitor-android") && !classes.contains("capacitor-ios")) return () => {};
   const fixGap = !hasFlexGap();
   const fixAspect = !CSS.supports("aspect-ratio", "1");
   if (!fixGap && !fixAspect) return () => {};

@@ -177,7 +177,7 @@ module.exports = function legacyWebView83() {
         root.walkRules((rule) => {
           if (isKeyframeStep(rule)) return;
           rule.selector = selectorParser((selectors) => selectors.walkClasses((node) => {
-            if (!["capacitor-android", "android-webview-compat", "android-webview-83"].includes(node.value)) return;
+            if (!["capacitor-android", "capacitor-ios", "android-webview-compat", "android-webview-83"].includes(node.value)) return;
             for (let parent = node.parent; parent; parent = parent.parent) {
               if (parent.type === "pseudo" && parent.value === ":global") return;
             }

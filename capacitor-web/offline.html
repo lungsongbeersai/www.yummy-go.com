@@ -69,10 +69,20 @@
     </main>
     <script>
       // Capacitor loads this page (server.errorPath) when server.url fails to load.
-      // The injected bridge exposes the configured server origin; fall back to production.
+      // getServerUrl() is Capacitor's LOCAL asset origin, not server.url. Using
+      // it here redirects to bundled index.html and loses the recovery screen.
+      // iOS injects its trusted configured remote URL before this script runs.
       (function () {
-        var cap = window.Capacitor;
-        var target = (cap && typeof cap.getServerUrl === "function" && cap.getServerUrl()) || "https://yummy-go.com";
+        var target = "https://yummy-go.com";
+        try {
+          var configured = window.__yummyGoStartupRemoteURL;
+          if (typeof configured === "string") {
+            var remote = new URL(configured);
+            if ((remote.protocol === "https:" || remote.protocol === "http:") && remote.hostname && !remote.username && !remote.password) {
+              target = remote.href;
+            }
+          }
+        } catch (_) {}
         var checking = false;
 
         function tryReconnect() {

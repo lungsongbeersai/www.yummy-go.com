@@ -6,7 +6,7 @@
     "chrome 83",
     "edge 111",
     "firefox 111",
-    "safari 16.4"
+    "safari 15"
   ],
   "engines": {
     "node": ">=22.0.0"
@@ -20,6 +20,7 @@
     "dev:desktop": "concurrently -k -n NEXT,ELECTRON -c cyan,green \"next dev\" \"wait-on http://localhost:3000 && npm run electron:dev\"",
     "build": "next build --webpack",
     "start": "next start",
+    "ios:sync": "cap sync ios && node scripts/verify-ios-runtime.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:simulator:e2e": "node scripts/simulator-browser.e2e.mjs",

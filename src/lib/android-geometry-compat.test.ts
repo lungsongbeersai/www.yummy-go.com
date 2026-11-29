@@ -22,7 +22,7 @@ function support(container: Container, condition: string) {
 function selectedRule(container: Container, selector: string) {
   let result: Rule | undefined;
   container.walkRules((rule) => {
-    if (rule.selector.startsWith(`${selector}:where(.capacitor-android, .capacitor-android *)`)) result = rule;
+    if (rule.selector.startsWith(`${selector}:where(.capacitor-android, .capacitor-android *, .capacitor-ios, .capacitor-ios *)`)) result = rule;
   });
   if (!result) throw new Error(`Missing native rule: ${selector}`);
   return result;
@@ -67,7 +67,7 @@ describe("native Android geometry on legacy WebViews", () => {
     for (const condition of [transformSupport, "not (height: 100dvh)", "not (overflow: clip)"]) {
       const fallback = support(result.root, condition);
       fallback.walkRules((rule) => {
-        expect(rule.selector).toContain(":where(.capacitor-android, .capacitor-android *)");
+        expect(rule.selector).toContain(":where(.capacitor-android, .capacitor-android *, .capacitor-ios, .capacitor-ios *)");
       });
     }
     expect(declaration(selectedRule(support(result.root, "not (overflow: clip)"), ".center"), "overflow")?.value).toBe("hidden");
@@ -106,9 +106,9 @@ describe("native Android geometry on legacy WebViews", () => {
     expect(dialogRules[1].parent?.type).toBe("atrule");
     expect((dialogRules[1].parent as AtRule).params).toBe("(min-width: 640px)");
     expect(fallback.toString()).not.toMatch(/(?:top|left):/);
-    expect(fallback.toString()).toContain("&[data-state=checked]:where(.capacitor-android, .capacitor-android *)");
+    expect(fallback.toString()).toContain("&[data-state=checked]:where(.capacitor-android, .capacitor-android *, .capacitor-ios, .capacitor-ios *)");
     expect(fallback.toString()).toContain("translate(var(--tw-translate-x), 0)");
-    expect(fallback.toString()).toContain("&:active:where(.capacitor-android, .capacitor-android *)");
+    expect(fallback.toString()).toContain("&:active:where(.capacitor-android, .capacitor-android *, .capacitor-ios, .capacitor-ios *)");
     expect(fallback.toString()).toContain("@media (hover: hover)");
     expect(fallback.toString()).toContain("--yg-scale: scale(0.98)");
   });
@@ -187,7 +187,7 @@ describe("native Android geometry on legacy WebViews", () => {
 
   it("keeps pseudo-element geometry attached to the pseudo-element", async () => {
     const result = await transform(".control::after { translate: -50% 0; }");
-    expect(support(result.root, transformSupport).toString()).toContain(".control:where(.capacitor-android, .capacitor-android *)::after");
+    expect(support(result.root, transformSupport).toString()).toContain(".control:where(.capacitor-android, .capacitor-android *, .capacitor-ios, .capacitor-ios *)::after");
   });
 
   it("preserves later valid layout and reduced-motion resets alongside the fallbacks", async () => {
