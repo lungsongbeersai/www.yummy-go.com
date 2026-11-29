@@ -600,7 +600,7 @@ export function PaymentDialogContent({
               data-pos-keypad-ignore="true"
             >
               <div className="grid gap-1.5 md:min-h-0 md:grid-rows-[auto_minmax(0,1fr)] md:gap-3 lg:h-full">
-                <PaymentMethodSelector value={activeTab} zeroTotal={isZeroTotalPayment} onValueChange={handlePaymentTabChange} />
+                <PaymentMethodSelector value={activeTab} zeroTotal={isZeroTotalPayment} />
 
                 <div className="min-h-0">
                   <FieldGroup className="grid grid-cols-[minmax(0,1fr)_2.75rem] items-end gap-2 md:grid-cols-1 md:items-stretch md:gap-3">
@@ -1145,7 +1145,7 @@ export function PaymentDialogContent({
               <div className="hidden min-h-0 gap-1.5 md:grid md:grid-cols-1 md:grid-rows-[auto_auto] md:gap-2 lg:flex-1 lg:grid-rows-[minmax(0,1fr)_auto]">
                 {/* สรุปยอดเป็นกล่องเดียวแบบใบเสร็จ: ยอดต้องชำระเด่นสุด แล้วรับเงิน/เงินทอนเป็นแถวใต้ —
                     เงินทอนสีเขียว ยอดค้างสีแดง ให้แคชเชียร์แยกได้ทันทีว่าต้องทอนหรือยังขาดอยู่ */}
-                <div className="grid min-h-0 grid-cols-3 gap-1.5 md:gap-2 lg:grid-cols-1 lg:content-start lg:self-start lg:gap-0 lg:overflow-hidden lg:rounded-xl lg:border lg:border-border lg:bg-card">
+                <div data-pos-payment-totals="true" className="grid min-h-0 grid-cols-3 gap-1.5 md:gap-2 lg:max-h-full lg:grid-cols-1 lg:content-start lg:self-start lg:gap-0 lg:overflow-x-hidden lg:overflow-y-auto lg:overscroll-contain lg:rounded-xl lg:border lg:border-border lg:bg-card">
                   <PaymentStat
                     label={t("pos.amountDue")}
                     value={money(totalAmount)}
