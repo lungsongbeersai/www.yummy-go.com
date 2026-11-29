@@ -15,12 +15,16 @@ interface PaymentMethodSelectorProps {
   onValueChange: (value: string) => void;
 }
 
+const METHODS_PER_PAGE = 2;
+
 export function PaymentMethodSelector({ value, zeroTotal, onValueChange }: PaymentMethodSelectorProps) {
   const { t } = useTranslation();
   const viewportRef = useRef<HTMLDivElement>(null);
   const settleTimerRef = useRef<number | null>(null);
   const programmaticScrollRef = useRef(false);
   const selectedIndex = Math.max(0, paymentTabs.findIndex((tab) => tab.value === value));
+  const selectedPage = Math.floor(selectedIndex / METHODS_PER_PAGE);
+  const pageCount = Math.ceil(paymentTabs.length / METHODS_PER_PAGE);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -66,8 +70,13 @@ export function PaymentMethodSelector({ value, zeroTotal, onValueChange }: Payme
       }
       const center = viewport.getBoundingClientRect().left + viewport.clientWidth / 2;
       const slides = Array.from(viewport.querySelectorAll<HTMLButtonElement>("[data-pos-payment-method-slide]"));
-      const nearest = slides.reduce<HTMLButtonElement | null>((current, slide) => {
-        if (slide.disabled) return current;
+      const enabledSlides = slides.filter((slide) => !slide.disabled);
+      // Both rows share a horizontal center. Preserve the selected row when
+      // swiping pages instead of always choosing the first option in a column.
+      const sameRow = enabledSlides.filter((slide) =>
+        Number(slide.dataset.posPaymentMethodRow) === selectedIndex % METHODS_PER_PAGE,
+      );
+      const nearest = (sameRow.length ? sameRow : enabledSlides).reduce<HTMLButtonElement | null>((current, slide) => {
         const distance = (element: HTMLButtonElement) => {
           const bounds = element.getBoundingClientRect();
           return Math.abs(bounds.left + bounds.width / 2 - center);
@@ -89,8 +98,8 @@ export function PaymentMethodSelector({ value, zeroTotal, onValueChange }: Payme
           data-pos-payment-method-prev="true"
           aria-label={t("pos.previousPaymentMethod")}
           className="size-11 rounded-full lg:hidden"
-          disabled={zeroTotal || selectedIndex === 0}
-          onClick={() => onValueChange(paymentTabs[selectedIndex - 1].value)}
+          disabled={zeroTotal || selectedPage === 0}
+          onClick={() => onValueChange(paymentTabs[Math.max(0, selectedIndex - METHODS_PER_PAGE)].value)}
         >
           <ChevronLeft />
         </Button>
@@ -100,23 +109,25 @@ export function PaymentMethodSelector({ value, zeroTotal, onValueChange }: Payme
           data-pos-payment-methods="true"
           data-pos-payment-method-viewport="true"
           className={cn(
-            "relative flex h-auto w-full min-w-0 snap-x snap-mandatory scroll-px-1 flex-nowrap justify-start gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain rounded-lg bg-muted p-1 [scrollbar-width:none] group-data-horizontal/tabs:h-auto [&::-webkit-scrollbar]:hidden lg:grid lg:grid-cols-1 lg:gap-1 lg:overflow-visible",
+            "relative grid h-auto w-full min-w-0 auto-cols-[100%] grid-flow-col grid-rows-2 touch-pan-x snap-x snap-mandatory scroll-px-1 justify-start gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain rounded-lg bg-muted p-1 [scrollbar-width:none] [-webkit-overflow-scrolling:touch] group-data-horizontal/tabs:h-auto [&::-webkit-scrollbar]:hidden lg:auto-cols-auto lg:grid-flow-row lg:grid-cols-1 lg:grid-rows-none lg:gap-1 lg:overflow-visible",
             zeroTotal && "overflow-x-hidden",
           )}
           onPointerDown={() => { programmaticScrollRef.current = false; }}
           onWheel={() => { programmaticScrollRef.current = false; }}
           onScroll={handleScroll}
         >
-          {paymentTabs.map((tab) => {
+          {paymentTabs.map((tab, index) => {
             const Icon = tab.icon;
             return (
               <TabsTrigger
                 key={tab.value}
                 value={tab.value}
                 data-pos-payment-method-slide={tab.value}
+                data-pos-payment-method-page={Math.floor(index / METHODS_PER_PAGE)}
+                data-pos-payment-method-row={index % METHODS_PER_PAGE}
                 disabled={zeroTotal && tab.value !== "cash"}
                 aria-label={t(tab.labelKey)}
-                className="h-14 min-w-0 flex-[0_0_100%] snap-center gap-2 rounded-md px-2 text-sm font-semibold lg:h-12 lg:justify-start lg:px-3"
+                className="h-11 min-w-0 snap-center gap-2 rounded-md px-2 text-sm font-semibold lg:h-12 lg:justify-start lg:px-3"
               >
                 <Icon aria-hidden="true" />
                 <span className="whitespace-normal text-center leading-snug lg:text-left">{t(tab.labelKey)}</span>
@@ -131,15 +142,15 @@ export function PaymentMethodSelector({ value, zeroTotal, onValueChange }: Payme
           data-pos-payment-method-next="true"
           aria-label={t("pos.nextPaymentMethod")}
           className="size-11 rounded-full lg:hidden"
-          disabled={zeroTotal || selectedIndex === paymentTabs.length - 1}
-          onClick={() => onValueChange(paymentTabs[selectedIndex + 1].value)}
+          disabled={zeroTotal || selectedPage === pageCount - 1}
+          onClick={() => onValueChange(paymentTabs[Math.min(paymentTabs.length - 1, selectedIndex + METHODS_PER_PAGE)].value)}
         >
           <ChevronRight />
         </Button>
       </div>
       <div aria-hidden="true" className="mt-1.5 flex justify-center gap-1.5 lg:hidden">
-        {paymentTabs.map((tab) => (
-          <span key={tab.value} className={cn("h-1.5 rounded-full", tab.value === value ? "w-5 bg-primary" : "w-1.5 bg-border")} />
+        {Array.from({ length: pageCount }, (_, page) => (
+          <span key={page} className={cn("h-1.5 rounded-full", page === selectedPage ? "w-5 bg-primary" : "w-1.5 bg-border")} />
         ))}
       </div>
     </div>

@@ -81,6 +81,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tabs } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { money } from "@/lib/format";
+import { revealHorizontalItem } from "@/lib/reveal-horizontal-item";
 import { cn } from "@/lib/utils";
 import { AccountFormDialog } from "@/features/settings/bank-account/bank-account-form-dialogs";
 import { CustomerFormDialog } from "@/features/settings/customer/customer-form-dialog";
@@ -818,16 +819,6 @@ export function PaymentDialogContent({
                       onCheckedChange={workflow.documentLogo.setShowLogo}
                       disabled={processing || invoicePrinting}
                     />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="col-span-full h-11 border-warning/30 bg-warning/10 text-warning-text hover:bg-warning/20 hover:text-warning-text md:hidden"
-                      disabled={!canPrintInvoice}
-                      onClick={() => void handlePrintInvoice()}
-                    >
-                      {invoicePrinting && printFeedback.preparing ? <Spinner /> : <Printer />}
-                      {t("pos.printInvoice")}
-                    </Button>
                     </div>
                     <Field className="col-start-2 row-start-1 gap-0 md:hidden">
                       <FieldLabel className="sr-only">
@@ -947,13 +938,23 @@ export function PaymentDialogContent({
                       ) : null}
                     </div>
 
-                    <div className="grid grid-cols-3 gap-1.5 min-[430px]:gap-2">
+                    <div
+                      data-pos-payment-quick-amounts="true"
+                      role="group"
+                      aria-label={t("pos.amountReceived")}
+                      className="flex min-w-0 touch-pan-x snap-x snap-proximity gap-1.5 overflow-x-auto overflow-y-hidden overscroll-x-contain py-1 [scrollbar-width:none] [-webkit-overflow-scrolling:touch] min-[430px]:gap-2 [&::-webkit-scrollbar]:hidden"
+                      onFocusCapture={(event) => {
+                        const button = event.target.closest<HTMLButtonElement>("button");
+                        if (button) revealHorizontalItem(event.currentTarget, button);
+                      }}
+                    >
                       {quickAmounts.map((amount) => (
                         <Button
                           key={amount}
                           type="button"
                           variant="outline"
-                          className="h-11 min-w-0 px-2 font-semibold tabular-nums lg:h-12"
+                          data-pos-payment-quick-amount={amount}
+                          className="h-11 min-w-28 shrink-0 snap-start px-3 font-semibold tabular-nums lg:h-12"
                           onPointerDown={(event) => event.preventDefault()}
                           onClick={() => {
                             const value = formatCurrencyInput(
@@ -963,7 +964,7 @@ export function PaymentDialogContent({
                             replaceActiveAmount(value, value.length);
                           }}
                         >
-                          <span className="truncate text-xs min-[430px]:text-sm">
+                          <span className="whitespace-nowrap text-xs min-[430px]:text-sm">
                             {currencyMoney(amount, selectedCurrency)}
                           </span>
                         </Button>
@@ -1114,10 +1115,20 @@ export function PaymentDialogContent({
                   </p>
                 ) : null}
 
-                <div>
+                <div className="grid grid-cols-2 gap-2">
                   <Button
                     type="button"
-                    className="h-12 w-full min-w-0 px-3 text-base font-bold"
+                    variant="outline"
+                    className="h-auto min-h-12 min-w-0 gap-1.5 border-warning/30 bg-warning/10 px-2 py-2 text-xs text-warning-text hover:bg-warning/20 hover:text-warning-text sm:text-sm"
+                    disabled={!canPrintInvoice}
+                    onClick={() => void handlePrintInvoice()}
+                  >
+                    {invoicePrinting && printFeedback.preparing ? <Spinner /> : <Printer />}
+                    <span className="min-w-0 whitespace-normal text-center leading-snug">{t("pos.printInvoice")}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    className="h-auto min-h-12 min-w-0 gap-1.5 px-2 py-2 text-base font-bold"
                     disabled={Boolean(validation) || processing || invoicePrinting}
                     onClick={requestSubmit}
                   >
@@ -1126,7 +1137,7 @@ export function PaymentDialogContent({
                     ) : (
                       <ReceiptText data-icon="inline-start" />
                     )}
-                    <span className="truncate">{t("pos.payNow")}</span>
+                    <span className="min-w-0 whitespace-normal text-center leading-snug">{t("pos.payNow")}</span>
                   </Button>
                 </div>
               </div>
@@ -1172,11 +1183,11 @@ export function PaymentDialogContent({
                       {t(validation)}
                     </p>
                   ) : null}
-                  <div className="grid grid-cols-3 gap-1.5 md:gap-2 lg:grid-cols-1">
+                  <div className="grid grid-cols-3 gap-1.5 md:gap-2 lg:grid-cols-2">
                     <Button
                       type="button"
                       variant="outline"
-                      className="h-10 min-w-0 border-warning/30 bg-warning/20 px-2 text-warning-text hover:bg-warning/30 hover:text-warning-text sm:h-12 dark:bg-warning/20 dark:hover:bg-warning/30"
+                      className="h-auto min-h-12 min-w-0 gap-1.5 border-warning/30 bg-warning/20 px-2 py-2 text-xs text-warning-text hover:bg-warning/30 hover:text-warning-text dark:bg-warning/20 dark:hover:bg-warning/30"
                       disabled={!canPrintInvoice}
                       onClick={() => void handlePrintInvoice()}
                     >
@@ -1185,13 +1196,12 @@ export function PaymentDialogContent({
                       ) : (
                         <Printer data-icon="inline-start" />
                       )}
-                      <span className="truncate">{t("pos.printInvoice")}</span>
+                      <span className="min-w-0 whitespace-normal text-center leading-snug">{t("pos.printInvoice")}</span>
                     </Button>
-                    <div className="contents lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-2">
                       <Button
                         type="button"
                         variant="destructive"
-                        className="h-10 min-w-0 border-destructive/20 px-2 sm:h-12"
+                        className="h-12 min-w-0 border-destructive/20 px-2 lg:col-span-2 lg:row-start-2"
                         disabled={processing || invoicePrinting}
                         onClick={() => onOpenChange(false)}
                       >
@@ -1200,7 +1210,7 @@ export function PaymentDialogContent({
                       </Button>
                       <Button
                         type="button"
-                        className="h-10 min-w-0 px-2 text-base font-bold sm:h-12"
+                        className="h-auto min-h-12 min-w-0 gap-1.5 px-2 py-2 text-base font-bold lg:col-start-2 lg:row-start-1"
                         disabled={Boolean(validation) || processing || invoicePrinting}
                         onClick={requestSubmit}
                       >
@@ -1209,11 +1219,10 @@ export function PaymentDialogContent({
                         ) : (
                           <ReceiptText data-icon="inline-start" />
                         )}
-                        <span className="truncate">
+                        <span className="min-w-0 whitespace-normal text-center leading-snug">
                           {t("pos.payNow")}
                         </span>
                       </Button>
-                    </div>
                   </div>
                 </div>
               </div>
