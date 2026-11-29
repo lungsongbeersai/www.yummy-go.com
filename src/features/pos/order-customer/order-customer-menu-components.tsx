@@ -31,7 +31,9 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { LANGUAGES } from "@/lib/language";
+import { revealHorizontalItem } from "@/lib/reveal-horizontal-item";
 import { cn } from "@/lib/utils";
+import { prefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import type { CateWithProducts } from "@/services/pos";
 import { useAppStore } from "@/stores/app-store";
 import { ProductSortStatus, SORT_TABS } from "./order-customer-utils";
@@ -393,15 +395,13 @@ export const EmployeeCategoryRail = memo(function EmployeeCategoryRail({
   const categoryRailRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!wide) return;
-    activeCategoryRef.current?.scrollIntoView({
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "auto"
-        : "smooth",
-      block: "nearest",
-      inline: "nearest",
+    const frame = window.requestAnimationFrame(() => {
+      if (categoryRailRef.current && activeCategoryRef.current) {
+        revealHorizontalItem(categoryRailRef.current, activeCategoryRef.current, prefersReducedMotion() ? "auto" : "smooth");
+      }
     });
-  }, [selectedCateUuid, wide]);
+    return () => window.cancelAnimationFrame(frame);
+  }, [categories, selectedCateUuid, wide]);
 
   if (!categories.length) return null;
 
@@ -409,20 +409,21 @@ export const EmployeeCategoryRail = memo(function EmployeeCategoryRail({
     <nav
       aria-label={t("nav.category")}
       className={cn(
-        "-mx-3",
-        wide
-          ? "relative min-w-0"
-          : "overflow-x-auto overflow-y-hidden px-3 pb-1 md:hidden"
+        "relative -mx-3 min-w-0",
+        !wide && "md:hidden"
       )}
     >
       <div
-        ref={wide ? categoryRailRef : undefined}
-        data-pos-category-rail={wide ? "true" : undefined}
+        ref={categoryRailRef}
+        data-pos-category-rail="true"
         className={cn(
-          wide
-            ? "overflow-x-auto overflow-y-hidden px-3 pb-1 scroll-smooth scroll-px-3 touch-pan-x overscroll-x-contain [overflow-anchor:none] [scrollbar-width:thin]"
-            : "contents"
+          "touch-pan-x overflow-x-auto overflow-y-hidden overscroll-x-contain px-3 pb-1 scroll-px-3 [overflow-anchor:none] [scrollbar-width:none] [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden",
+          wide && "pointer-fine:px-14 pointer-fine:scroll-px-14"
         )}
+        onFocusCapture={(event) => {
+          const chip = event.target.closest<HTMLButtonElement>("button[aria-pressed]");
+          if (chip && categoryRailRef.current) revealHorizontalItem(categoryRailRef.current, chip);
+        }}
       >
         <div
           data-pos-category-frame={wide ? "plain" : "card"}
@@ -486,7 +487,7 @@ export const EmployeeCategoryRail = memo(function EmployeeCategoryRail({
       </div>
       {wide ? (
         <HorizontalScrollArrows
-          className="size-11 border-primary bg-primary text-primary-foreground shadow-md hover:bg-primary/90 hover:text-primary-foreground disabled:pointer-events-none"
+          className="size-11 border-primary bg-primary text-primary-foreground shadow-md hover:bg-primary/90 hover:text-primary-foreground disabled:pointer-events-none pointer-coarse:hidden"
           scrollRef={categoryRailRef}
         />
       ) : null}

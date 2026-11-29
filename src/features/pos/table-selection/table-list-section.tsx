@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { menuGrantsPath } from "@/components/layout/shell-menu-helpers";
 import { useSidebarPermissionAccess } from "@/hooks/use-sidebar-permission-access";
+import { prefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import { useWaiterRequestsStore } from "@/stores/waiter-requests-store";
 import { StaffWaiterChatButton } from "@/features/waiter-requests/staff-waiter-chat-button";
 import { EmployeeWorkLauncher } from "@/features/pos/employee-work/employee-work-dialog";
@@ -106,14 +107,23 @@ export function TableListSection({
     return { all: allTables.length, busy, free: allTables.length - busy, update: updates };
   }, [allTables]);
 
+  const scrollZoneContent = useCallback((zoneUuid: string, behavior: ScrollBehavior) => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    const section = zoneSectionRefs.current.get(zoneUuid);
+    // scrollIntoView also moves overflow-hidden ancestors in the native frame.
+    // Target only the table list and keep its normal padding above the heading.
+    const top = zoneUuid && section
+      ? container.scrollTop + section.getBoundingClientRect().top - container.getBoundingClientRect().top
+        - container.clientTop - (Number.parseFloat(window.getComputedStyle(container).paddingTop) || 0)
+      : 0;
+    container.scrollTo({ top, behavior });
+  }, []);
+
   const scrollToZone = useCallback((zoneUuid: string) => {
     setSelectedZoneUuid(zoneUuid);
-    if (!zoneUuid) {
-      scrollContainerRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-      return;
-    }
-    zoneSectionRefs.current.get(zoneUuid)?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, []);
+    scrollZoneContent(zoneUuid, prefersReducedMotion() ? "auto" : "smooth");
+  }, [scrollZoneContent]);
 
   useEffect(() => {
     if (
@@ -128,13 +138,10 @@ export function TableListSection({
     initialZoneAppliedRef.current = true;
     setSelectedZoneUuid(initialZoneUuid);
     const frame = window.requestAnimationFrame(() => {
-      zoneSectionRefs.current.get(initialZoneUuid)?.scrollIntoView({
-        behavior: "auto",
-        block: "start",
-      });
+      scrollZoneContent(initialZoneUuid, "auto");
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [filterOptions, initialZoneUuid, loading]);
+  }, [filterOptions, initialZoneUuid, loading, scrollZoneContent]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-table-canvas">
@@ -536,7 +543,7 @@ const TableCard = memo(function TableCard({
     // ทำให้ box-shadow ปกติที่ล้นออกนอกกรอบโดนตัดจนมองไม่เห็นถ้าใส่ตรง Card เลย wrapper
     // นี้ไม่มี overflow ครอบเลยเรืองแสงออกมาได้เต็มที่ ไม่ไปกลืนกับพื้นการ์ดที่ทาสีทับ
     // เป็นโทนเดียวกันอยู่แล้ว (bg-blue-600/15 เป็นต้น) ด้วย
-    <div data-pos-table-frame="true" className={cn("relative rounded-xl shadow-table-card [contain-intrinsic-size:180px] [content-visibility:auto] dark:shadow-none", hasRingPulse && cn("pos-status-ring-pulse", style.ring))}>
+    <div data-pos-table-frame="true" className={cn("relative rounded-xl shadow-table-card dark:shadow-none", hasRingPulse && cn("pos-status-ring-pulse", style.ring))}>
       <Card
         data-pos-table-card="true"
         role="button"
