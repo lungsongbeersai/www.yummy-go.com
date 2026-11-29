@@ -184,7 +184,7 @@ export function TableListSection({
             </TableFilterRail>
           </div>
           {canAddZone || canAddTable ? (
-            <div className="flex w-full flex-wrap justify-end gap-2 px-3 sm:w-auto sm:shrink-0 sm:px-0">
+            <div className="hidden w-full flex-wrap justify-end gap-2 px-3 sm:flex sm:w-auto sm:shrink-0 sm:px-0">
               {canAddZone ? (
                 <Button asChild aria-label={t("pos.addZone")} className="h-11 rounded-full px-3 font-medium shadow-sm" size="sm" type="button" variant="outline">
                   <Link href="/settings/zone">
