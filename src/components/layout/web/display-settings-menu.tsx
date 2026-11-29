@@ -41,13 +41,13 @@ export function DisplaySettingsMenu({ className, showLabel = false }: DisplaySet
               variant="header"
               aria-label={label}
               className={cn(
-                "size-11 px-0 font-lao sm:h-9 sm:w-auto sm:px-3",
-                showLabel && "w-auto px-3",
+                "h-11 font-lao sm:pointer-fine:h-9",
+                showLabel ? "w-auto px-3" : "w-11 px-0 sm:max-xl:pointer-fine:w-9 xl:w-auto xl:px-3",
                 className,
               )}
             >
               <SwatchBook />
-              <span className={showLabel ? undefined : "hidden sm:inline"}>{label}</span>
+              <span className={showLabel ? undefined : "hidden xl:inline"}>{label}</span>
             </Button>
           </PopoverTrigger>
         </TooltipTrigger>

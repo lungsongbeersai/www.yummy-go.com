@@ -519,9 +519,7 @@ export function OrderCustomerView({
         data-pending-notice={animateCartNotice ? "true" : undefined}
         className={cn(
           "pos-safe-bottom-offset fixed right-4 z-40 h-12 max-w-[calc(100vw-2rem)] rounded-md border px-4 text-sm font-black shadow-[0_16px_34px_-20px_rgb(15_23_42/0.9)] active:scale-[0.98] lg:hidden",
-          portraitNativeOrderLayout
-            ? "border-foreground/15 bg-foreground text-background hover:bg-foreground/90 hover:text-background"
-            : "border-primary/20 bg-primary text-primary-foreground hover:bg-primary/90",
+          "border-primary/20 bg-primary text-primary-foreground hover:bg-primary/90",
           animateCartNotice && "pos-pending-notice"
         )}
         onClick={() => void openCartSheet()}
@@ -531,9 +529,7 @@ export function OrderCustomerView({
         <Badge
           className={cn(
             "min-w-6 shrink-0 justify-center rounded-full px-1.5 py-0",
-            portraitNativeOrderLayout
-              ? "border-background/30 bg-background text-foreground"
-              : "border-primary-foreground/30 bg-primary-foreground text-primary",
+            "border-primary-foreground/30 bg-primary-foreground text-primary",
             animateCartNotice && "border-border bg-card text-card-foreground"
           )}
         >
@@ -552,7 +548,7 @@ export function OrderCustomerView({
         }}
       >
         <SheetContent
-          data-pos-appearance={decorBackground ? "decorated" : "plain"}
+          data-pos-appearance={neutralChrome ? "plain" : "decorated"}
           side="bottom"
           // ลบ env(safe-area-inset-top) ออกจากความสูงทั้งก้อน แทนที่จะปล่อยให้ sheet กาง
           // ไปทับ status bar แล้วค่อยดันแค่ "เนื้อหา" ข้างในลงมาด้วย padding (ที่ทำไปรอบ
@@ -562,10 +558,11 @@ export function OrderCustomerView({
           // อยู่ที่เส้น safe-area พอดี — CardHeader/ปุ่มปิดข้างในเลยกลับไปใช้ตำแหน่งปกติได้
           // (ไม่ต้อง offset เพิ่มเองแล้ว เพราะกรอบ sheet เริ่มต่ำกว่า status bar อยู่แล้ว)
           className={cn(
-            "pos-decor-surface h-[calc(100dvh-8px-env(safe-area-inset-top,0px))] max-h-none gap-0 overflow-hidden rounded-t-2xl p-0 data-[side=bottom]:h-[calc(100dvh-8px-env(safe-area-inset-top,0px))]",
-            decorBackground
-              ? "border-primary-foreground/20 text-primary-foreground"
-              : "border-border text-foreground"
+            "h-[calc(100dvh-8px-env(safe-area-inset-top,0px))] max-h-none gap-0 overflow-hidden rounded-t-2xl p-0 data-[side=bottom]:h-[calc(100dvh-8px-env(safe-area-inset-top,0px))]",
+            !neutralChrome && "pos-decor-surface",
+            neutralChrome
+              ? "border-border text-foreground"
+              : "border-primary-foreground/20 text-primary-foreground"
           )}
         >
           <SheetTitle className="sr-only">{t("pos.currentCart")}</SheetTitle>

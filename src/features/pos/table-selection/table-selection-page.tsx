@@ -134,21 +134,21 @@ export function TableSelectionPage() {
   return (
     <div data-pos-appearance={decorBackground ? "decorated" : "plain"} className="pos-decor-surface relative h-full min-h-0 overflow-hidden text-foreground">
       <div className="relative flex h-full min-h-0 flex-col overflow-hidden">
-        {/* Keep these three children for Swan's grid fallback. Tool groups wrap
-            within the right track so the centered clock never overlaps them. */}
-        <header data-pos-table-header="true" className={cn("relative grid min-h-18 shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-2 overflow-hidden px-2 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] shadow-sm sm:px-4 md:min-h-20 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]", decorBackground ? "text-primary-foreground" : "border-b border-border bg-card text-foreground")}>
+        {/* Keep these three children for Swan's grid fallback. Tablet toolbars
+            use their own row so grouped actions cannot overflow a side track. */}
+        <header data-pos-table-header="true" className={cn("relative grid min-h-18 shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-2 overflow-hidden px-2 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] shadow-sm sm:px-4 xl:min-h-20 xl:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]", decorBackground ? "text-primary-foreground" : "border-b border-border bg-card text-foreground")}>
           <Button aria-label={t("actions.back")} className={cn(headerIconButtonClass, "col-start-1 row-start-1 justify-self-start")} size="icon" type="button" variant="header" onClick={() => router.replace("/")}>
             <ChevronLeft />
           </Button>
           <TableClock />
-          <div data-pos-table-header-actions="true" className="relative col-span-2 col-start-1 row-start-2 flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1 justify-self-end sm:gap-1.5 md:col-span-1 md:col-start-3 md:row-start-1">
+          <div data-pos-table-header-actions="true" className="relative col-span-2 col-start-1 row-start-2 flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1 justify-self-end sm:gap-1.5 xl:col-span-1 xl:col-start-3 xl:row-start-1">
             <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
               <BranchContractStatus responsiveCompact />
               <SimulatorLauncher />
             </div>
-            <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+            <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1 sm:gap-1.5">
               <NotificationMenu triggerClassName={headerIconButtonClass} triggerVariant="header" />
-              <LanguageSwitch className={cn(headerIconButtonClass, "hidden min-[500px]:inline-flex")} compact size="icon" variant="header" />
+              <LanguageSwitch className={headerIconButtonClass} compact size="icon" variant="header" />
               <DisplaySettingsMenu showLabel className="h-10 sm:h-10" />
               <Button aria-label={t("actions.refresh")} className={headerIconButtonClass} size="icon" type="button" variant="header" onClick={() => void load()}>
                 <RefreshCcw />
@@ -171,7 +171,7 @@ function TableClock() {
   }, []);
 
   return (
-    <p data-pos-table-clock="true" className="col-span-2 col-start-1 row-start-1 max-w-55 justify-self-center whitespace-nowrap text-xl font-black leading-none tracking-wide tabular-nums md:col-span-1 md:col-start-2 2xl:text-3xl">
+    <p data-pos-table-clock="true" className="col-span-2 col-start-1 row-start-1 max-w-55 justify-self-center whitespace-nowrap text-xl font-black leading-none tracking-wide tabular-nums xl:col-span-1 xl:col-start-2 2xl:text-3xl">
       {formatClock(now)}
     </p>
   );

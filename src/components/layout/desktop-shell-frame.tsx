@@ -102,10 +102,8 @@ export function DesktopShellFrame({
       className={cn(
         "app-shell text-foreground",
         fixedDataScreen
-          ? nativeDesktop || immersiveScreen
-            ? "h-dvh min-h-0 overflow-hidden"
-            : "h-screen overflow-hidden"
-          : nativeDesktop ? "min-h-dvh" : "min-h-screen",
+          ? "h-dvh min-h-0 overflow-hidden"
+          : "min-h-dvh",
       )}
       data-fixed-screen={fixedDataScreen ? "true" : "false"}
       data-dashboard-screen={dashboardScreen ? "true" : "false"}
@@ -184,7 +182,7 @@ function AppHeader({ breadcrumbs, onBack, actions, titleOverride }: AppHeaderPro
     ? breadcrumbs.map((item, index) => index === breadcrumbs.length - 1 ? { ...item, label: titleOverride } : item)
     : breadcrumbs;
   // Touch-sized on phones/tablets, compact once a pointer layout has room (a11y floor).
-  const controlClassName = "size-11 sm:size-9";
+  const controlClassName = "size-11 sm:pointer-fine:size-9";
 
   return (
     <header className="app-header sticky top-0 z-40 grid shrink-0 grid-cols-[auto_auto_minmax(0,1fr)_auto] grid-rows-[4rem_auto] items-center gap-x-1 px-2 pb-2 lg:flex lg:h-(--app-shell-header-height) lg:gap-2 lg:px-4 lg:pb-0">

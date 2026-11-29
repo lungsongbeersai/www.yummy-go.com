@@ -101,7 +101,7 @@ export function SelectedTableCartPanelContent({
   const customerDisplay = workflow.customerDisplay;
   const nativeShellActive = useIsNativeShellActive();
   const decorated = useAppStore((state) => state.decorBackground);
-  const neutral = !decorated;
+  const neutral = nativeShellActive || !decorated;
   const isNoTableStore = useAuthStore(
     (state) => state.user?.store_table_status === 2
   );
@@ -124,11 +124,11 @@ export function SelectedTableCartPanelContent({
   return (
     <Card
       className={cn(
-        "relative flex h-full min-h-0 flex-col overflow-hidden border-0 bg-card text-card-foreground shadow-none",
+        "relative flex h-full min-h-0 flex-col gap-0 overflow-x-hidden overflow-y-auto border-0 bg-card py-0 text-card-foreground shadow-none",
         variant === "side"
           ? "rounded-none border-l border-border"
           : "rounded-t-2xl",
-        decorated && "pos-decor-surface text-primary-foreground",
+        !neutral && "pos-decor-surface text-primary-foreground",
         nativeShellActive && variant === "side" && "pb-0",
       )}
     >
@@ -156,7 +156,7 @@ export function SelectedTableCartPanelContent({
             data-pos-cart-sheet-heading={variant === "sheet" ? "true" : undefined}
             className={cn(
               "relative flex min-h-9.5 min-w-0 items-center justify-between gap-3",
-              variant === "sheet" && "pr-8"
+              variant === "sheet" && "pr-14"
             )}
           >
             <div className="flex min-w-0 flex-col gap-0.5">

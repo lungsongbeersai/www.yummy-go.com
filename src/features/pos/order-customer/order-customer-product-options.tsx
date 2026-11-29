@@ -1200,11 +1200,11 @@ function ProductOptionsFooter({
   const { t } = useTranslation();
   const content = (
     <div className="flex w-full flex-col gap-2">
-      <div className="flex w-full items-center gap-2 sm:gap-3">
+      <div className="flex w-full flex-wrap items-center gap-2 sm:gap-3">
         <QuantityControl qty={qty} rules={quantityRules} onQtyChange={onQtyChange} />
         <Button
           type="submit"
-          className="h-11 min-w-0 flex-1 justify-between gap-2 rounded-lg px-3 text-sm font-bold sm:h-12 sm:gap-3 sm:px-4 sm:text-base"
+          className="h-11 min-w-48 flex-1 justify-between gap-2 rounded-lg px-3 text-sm font-bold sm:h-12 sm:gap-3 sm:px-4 sm:text-base"
           disabled={saving || !canSubmit}
         >
           <span className="flex min-w-0 items-center gap-2">

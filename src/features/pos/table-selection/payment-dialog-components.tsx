@@ -93,6 +93,7 @@ export function PosNumpad({
   allowDecimal,
   backspaceLabel,
   clearLabel,
+  confirmDisabled = false,
   confirmLabel,
   exactLabel,
   onBackspace,
@@ -106,6 +107,7 @@ export function PosNumpad({
   allowDecimal: boolean;
   backspaceLabel: string;
   clearLabel: string;
+  confirmDisabled?: boolean;
   confirmLabel: string;
   exactLabel: string;
   onBackspace: () => void;
@@ -228,7 +230,7 @@ export function PosNumpad({
         type="button"
         variant="default"
         className={actionClass}
-        disabled={processing}
+        disabled={processing || confirmDisabled}
         onPointerDown={keepAmountFocus}
         onClick={onConfirm}
       >

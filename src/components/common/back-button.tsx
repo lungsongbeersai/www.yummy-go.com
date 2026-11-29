@@ -37,7 +37,7 @@ export function BackButton({ fallbackHref, label, className, onClick }: BackButt
       size="sm"
       onClick={handleClick}
       className={cn(
-        "h-auto min-h-11 gap-2 px-2 py-1 text-sm font-bold text-primary hover:bg-primary/10 sm:min-h-8",
+        "h-auto min-h-11 gap-2 px-2 py-1 text-sm font-bold text-primary-text hover:bg-primary/10 hover:text-primary-text sm:pointer-fine:min-h-8",
         className,
       )}
     >

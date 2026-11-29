@@ -82,7 +82,7 @@ function SheetContent({
               <Button
                 ref={closeButtonRef}
                 variant="outline"
-                className="ui-overlay-close-button absolute top-3 right-3 size-11 rounded-full border-border bg-popover text-foreground shadow-sm transition-colors hover:bg-accent [&_svg:not([class*='size-'])]:size-5"
+                className="ui-overlay-close-button absolute top-3 right-3 z-20 size-11 rounded-full border-border bg-popover text-foreground shadow-sm transition-colors hover:bg-accent [&_svg:not([class*='size-'])]:size-5"
                 size="icon"
               >
                 <XIcon />

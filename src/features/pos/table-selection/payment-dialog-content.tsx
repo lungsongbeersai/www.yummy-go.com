@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useId,
   useMemo,
   useState,
   type CSSProperties,
@@ -11,6 +12,7 @@ import { useResetOnChange } from "@/hooks/use-reset-on-change";
 import Image from "next/image";
 import {
   Check,
+  ChevronDown,
   ChevronsUpDown,
   Clock3,
   CreditCard,
@@ -76,7 +78,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { money } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -85,6 +87,7 @@ import { CustomerFormDialog } from "@/features/settings/customer/customer-form-d
 import type { OrderChannel } from "@/services/pos";
 import type { PaymentDialogWorkflow } from "./hooks/use-payment-dialog-workflow";
 import { PaymentStat, PosNumpad, TenderRow } from "./payment-dialog-components";
+import { PaymentMethodSelector } from "./payment-method-selector";
 import { paymentDialogViewportHeight } from "./payment-dialog-viewport";
 import {
   currencyMoney,
@@ -95,7 +98,6 @@ import {
   formatCurrencyInput,
   orderChannelOptions,
   parseAmount,
-  paymentTabs,
 } from "./payment-dialog-utils";
 
 const DEFAULT_PAYMENT_DIALOG_HEIGHT = "100vh";
@@ -288,7 +290,7 @@ function SplitTransferQr({
 
 function PaymentSummaryStrip({ items }: { items: PaymentSummaryStripItem[] }) {
   return (
-    <div className="grid min-h-9 grid-cols-2 overflow-hidden rounded-lg border border-border bg-card">
+    <div className="grid grid-cols-2 items-end gap-3">
       {items.map((item, index) => {
         const primary = item.tone === "primary";
         const hero = index === 0;
@@ -297,26 +299,22 @@ function PaymentSummaryStrip({ items }: { items: PaymentSummaryStripItem[] }) {
           <div
             key={item.label}
             className={cn(
-              "min-w-0 px-2 py-1.5",
-              hero
-                ? "col-span-2 flex items-center justify-between gap-3 border-b border-border"
-                : index === 1 && "border-r border-border",
-              primary && "border-primary/30 bg-primary/10 text-primary",
-              item.tone === "strong" && "bg-muted/40",
+              "min-w-0",
+              !hero && "text-right",
+              primary && "text-primary-text",
             )}
           >
             <p
               className={cn(
-                "line-clamp-2 text-2xs leading-tight font-semibold text-muted-foreground min-[390px]:text-2xs",
-                primary && "text-primary/70",
+                "text-xs leading-tight font-medium text-muted-foreground",
               )}
             >
               {item.label}
             </p>
             <p
               className={cn(
-                "text-right text-sm leading-tight font-black tabular-nums [overflow-wrap:anywhere] min-[390px]:text-base",
-                hero && "text-base min-[390px]:text-lg",
+                "mt-1 text-base leading-tight font-bold tabular-nums wrap-anywhere",
+                hero && "text-xl",
               )}
             >
               {item.value}
@@ -421,6 +419,11 @@ export function PaymentDialogContent({
   const receiptPreparing = receiptOutcome === "printing" && printFeedback.preparing;
   const receiptFailed = receiptOutcome === "error" || receiptOutcome === "skipped";
   const dialogHeight = usePaymentDialogHeight(workflow.open);
+  const [mobileOptionsOpen, setMobileOptionsOpen] = useState(false);
+  const mobileOptionsId = useId();
+  useResetOnChange(workflow.open, () => {
+    if (!workflow.open) setMobileOptionsOpen(false);
+  });
   const dialogStyle = useMemo(
     () =>
       ({
@@ -437,11 +440,13 @@ export function PaymentDialogContent({
           receiptOutcome === null && !processing && !customerCreateOpen && onOpenChange(nextOpen)
         }
       >
+        {/* Use the visual viewport at every breakpoint. iPad keyboards shrink
+            it without shrinking 100dvh, which otherwise hides checkout actions. */}
         <DialogContent
           data-pos-payment-dialog="true"
           aria-busy={receiptOutcome !== null ? receiptPreparing : processing}
           showCloseButton={false}
-          className="!left-0 !top-0 grid h-[var(--pos-payment-dialog-height)] max-h-[var(--pos-payment-dialog-height)] w-full max-w-[100vw] !translate-x-0 !translate-y-0 grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden rounded-none border-0 bg-background p-0 duration-200 sm:!left-[50%] sm:!top-[50%] sm:h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-1rem)] sm:max-w-[calc(100vw-1rem)] sm:!translate-x-[-50%] sm:!translate-y-[-50%] sm:rounded-lg sm:border xl:max-w-7xl"
+          className="!left-0 !top-0 grid h-[var(--pos-payment-dialog-height)] max-h-[var(--pos-payment-dialog-height)] w-full max-w-[100vw] !translate-x-0 !translate-y-0 grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden rounded-none border-0 bg-background p-0 duration-200 sm:!left-[50%] sm:!top-2 sm:h-[calc(var(--pos-payment-dialog-height)-1rem)] sm:max-h-[calc(var(--pos-payment-dialog-height)-1rem)] sm:max-w-[calc(100vw-1rem)] sm:!translate-x-[-50%] sm:rounded-lg sm:border xl:max-w-7xl"
           style={dialogStyle}
           onKeyDown={handleDialogKeyDown}
         >
@@ -583,40 +588,23 @@ export function PaymentDialogContent({
           ) : (
           <Tabs
             value={activeTab}
-            className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden bg-muted/30 overscroll-contain md:grid-cols-[280px_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)_auto] lg:grid-cols-[300px_minmax(0,1fr)_320px] lg:grid-rows-1 xl:grid-cols-[320px_minmax(0,1fr)_360px]"
+            className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto] overflow-hidden bg-muted/30 lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-1 xl:grid-cols-[minmax(0,1fr)_360px]"
             onValueChange={handlePaymentTabChange}
           >
+            {/* Phones scroll the form and the complete keypad together. Keep the
+                payment action outside that scroll area so it is always reachable. */}
+            <div data-pos-payment-fields="true" className="min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain md:grid md:grid-cols-[280px_minmax(0,1fr)] md:overflow-hidden lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)]">
             <aside
-              className="border-b border-border bg-background p-1.5 sm:p-3 md:min-h-0 md:overflow-y-auto md:border-b-0 md:border-r lg:p-4"
+              className="border-b border-border bg-background p-3 md:min-h-0 md:overflow-y-auto md:border-b-0 md:border-r lg:p-4"
               data-pos-keypad-ignore="true"
             >
               <div className="grid gap-1.5 md:min-h-0 md:grid-rows-[auto_minmax(0,1fr)] md:gap-3 lg:h-full">
-                {/* วิธีชำระเป็นรายการเต็มความกว้างคอลัมน์บนจอกว้าง (เดิมเป็นกล่อง 2x2 เล็ก ๆ ไม่เต็มคอลัมน์
-                    เหลือพื้นที่ว่างข้าง ๆ) — มือถือยังเป็นแถวเดียว 4 ช่องเพื่อประหยัดความสูง */}
-                <TabsList data-pos-payment-methods="true" className="grid h-auto w-full grid-cols-2 gap-1 rounded-lg bg-muted p-1 group-data-horizontal/tabs:h-auto sm:grid-cols-4 md:grid-cols-1 md:gap-1 md:p-1">
-                  {paymentTabs.map((tab) => {
-                    const Icon = tab.icon;
-                    return (
-                      <TabsTrigger
-                        key={tab.value}
-                        value={tab.value}
-                        disabled={isZeroTotalPayment && tab.value !== "cash"}
-                        aria-label={t(tab.labelKey)}
-                        className="h-11 min-w-0 gap-1.5 rounded-md px-1 text-xs font-semibold min-[430px]:px-2 min-[430px]:text-sm md:h-12 md:justify-start md:gap-2.5 md:px-3"
-                      >
-                          <Icon aria-hidden="true" className="max-[429px]:hidden" />
-                          <span className="truncate">
-                            {t(tab.labelKey)}
-                          </span>
-                      </TabsTrigger>
-                    );
-                  })}
-                </TabsList>
+                <PaymentMethodSelector value={activeTab} zeroTotal={isZeroTotalPayment} onValueChange={handlePaymentTabChange} />
 
                 <div className="min-h-0">
-                  <FieldGroup className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-end gap-1.5 sm:grid-cols-[minmax(0,1fr)_7rem_7rem_2.75rem] md:grid-cols-1 md:items-stretch md:gap-3">
+                  <FieldGroup className="grid grid-cols-[minmax(0,1fr)_2.75rem] items-end gap-2 md:grid-cols-1 md:items-stretch md:gap-3">
                     <Field
-                      className="col-span-2 min-w-0 gap-0 sm:col-span-1 md:gap-1.5"
+                      className="min-w-0 gap-0 md:gap-1.5"
                       data-invalid={!customerUuid}
                     >
                       <div className="hidden min-h-8 items-center justify-between gap-2 md:flex">
@@ -691,7 +679,7 @@ export function PaymentDialogContent({
                           sideOffset={6}
                         >
                           <Command
-                            className="**:data-[slot=command-input-wrapper]:h-9 **:data-[slot=command-input]:h-9 **:data-[slot=command-item]:py-2"
+                            className="**:data-[slot=command-input-wrapper]:h-11 **:data-[slot=command-input]:h-11 **:data-[slot=command-input]:text-base **:data-[slot=command-item]:min-h-11 **:data-[slot=command-item]:py-2"
                             shouldFilter={false}
                           >
                             <CommandInput
@@ -746,7 +734,23 @@ export function PaymentDialogContent({
                       </Popover>
                     </Field>
 
-                    <Field className="col-start-1 row-start-2 min-w-0 gap-1 sm:col-start-auto sm:row-start-auto md:gap-1.5">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      aria-label={t("pos.paymentDetails")}
+                      aria-controls={mobileOptionsId}
+                      aria-expanded={mobileOptionsOpen}
+                      className="col-span-full h-11 min-w-0 justify-between gap-2 px-1 text-muted-foreground md:hidden"
+                      onClick={() => setMobileOptionsOpen((current) => !current)}
+                    >
+                      <span>{t("pos.paymentDetails")}</span>
+                      <span className="ml-auto truncate text-xs">
+                        {t(orderChannelOptions.find((option) => option.value === orderChannel)?.labelKey ?? "pos.orderChannel")} · {selectedCurrency.code}
+                      </span>
+                      <ChevronDown className={cn("size-4 transition-transform", mobileOptionsOpen && "rotate-180")} />
+                    </Button>
+                    <div id={mobileOptionsId} className={cn("col-span-full grid-cols-2 gap-3 md:grid md:grid-cols-1", mobileOptionsOpen ? "grid" : "hidden")}>
+                    <Field className="min-w-0 gap-1 md:gap-1.5">
                       <FieldLabel className="truncate text-2xs font-semibold text-muted-foreground md:text-sm md:text-foreground">
                         {t("pos.orderChannel")}
                       </FieldLabel>
@@ -776,7 +780,7 @@ export function PaymentDialogContent({
                         </SelectContent>
                       </Select>
                     </Field>
-                    <Field className="col-span-2 col-start-2 row-start-2 min-w-0 gap-1 sm:col-span-1 sm:col-start-auto sm:row-start-auto md:gap-1.5">
+                    <Field className="min-w-0 gap-1 md:gap-1.5">
                       <FieldLabel className="truncate text-2xs font-semibold text-muted-foreground md:text-sm md:text-foreground">
                         {t("pos.paymentCurrency")}
                       </FieldLabel>
@@ -808,7 +812,24 @@ export function PaymentDialogContent({
                         {currencyDescription}
                       </FieldDescription>
                     </Field>
-                    <Field className="col-start-3 row-start-1 gap-0 sm:col-start-auto sm:row-start-auto md:hidden">
+                    <DocumentLogoCheckbox
+                      className="col-span-full rounded-md border border-border px-3 md:hidden"
+                      checked={workflow.documentLogo.checked}
+                      onCheckedChange={workflow.documentLogo.setShowLogo}
+                      disabled={processing || invoicePrinting}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="col-span-full h-11 border-warning/30 bg-warning/10 text-warning-text hover:bg-warning/20 hover:text-warning-text md:hidden"
+                      disabled={!canPrintInvoice}
+                      onClick={() => void handlePrintInvoice()}
+                    >
+                      {invoicePrinting && printFeedback.preparing ? <Spinner /> : <Printer />}
+                      {t("pos.printInvoice")}
+                    </Button>
+                    </div>
+                    <Field className="col-start-2 row-start-1 gap-0 md:hidden">
                       <FieldLabel className="sr-only">
                         {t("actions.add")} {t("pos.customer")}
                       </FieldLabel>
@@ -855,19 +876,19 @@ export function PaymentDialogContent({
               </div>
             </aside>
 
-            <section className="min-h-0 overflow-y-auto overscroll-contain p-1.5 sm:p-3 lg:p-4">
-              <div className="h-full min-h-0">
+            <section className="p-3 md:min-h-0 md:overflow-y-auto md:overscroll-contain lg:p-4">
+              <div className="min-h-0 md:h-full">
                 {isZeroTotalPayment ? (
                   <div className="grid h-full min-h-0 place-content-center gap-3 rounded-lg border border-border bg-card p-6 text-center">
                     <p className="text-4xl font-bold text-primary-text tabular-nums">{money(0)}</p>
                     <p className="max-w-md text-sm text-muted-foreground">{t("pos.zeroTotalNoPaymentRequired")}</p>
                   </div>
                 ) : activeTenderField ? (
-                  <div className="grid h-full min-h-0 grid-rows-[auto_auto_minmax(196px,1fr)] gap-1.5 min-[430px]:gap-2 sm:grid-rows-[auto_auto_minmax(0,1fr)] sm:gap-3 lg:mx-auto lg:h-auto lg:max-w-xl lg:grid-rows-none lg:content-start">
+                  <div className="grid min-h-0 gap-2 md:h-full md:grid-rows-[auto_auto_minmax(0,1fr)] md:gap-3 lg:mx-auto lg:h-auto lg:max-w-xl lg:grid-rows-none lg:content-start">
                     {/* คอลัมน์นี้ต้องมีลูกตรงกับ grid-rows 3 แถวเสมอ (ยอด / ปุ่มยอดด่วน / numpad) —
                         อย่าเพิ่มกล่องตามโหมดชำระที่นี่ ไม่งั้น numpad ตกไปอยู่แถว implicit แล้วถูกดันลงล่าง
                         ส่วนเลือกบัญชีโอนของ เงินสด + โอน อยู่คอลัมน์ซ้ายแทน */}
-                    <div className="rounded-lg border border-border bg-card p-2 min-[430px]:p-2.5 lg:p-4">
+                    <div className="relative top-0 z-10 rounded-lg border border-border bg-card p-2 min-[430px]:p-2.5 max-md:portrait:sticky md:z-auto lg:p-4">
                       {/* มือถือโหมด เงินสด + โอน: แถวเงินสด/โอนด้านล่างแสดงยอดและช่องที่กำลังกรอกอยู่แล้ว
                           จึงซ่อนช่องยอดใหญ่ด้วยสายตา (ยังอยู่ใน DOM/โฟกัสได้) ให้ numpad ไม่ถูกดันพ้นจอ */}
                       <Field
@@ -926,7 +947,7 @@ export function PaymentDialogContent({
                       ) : null}
                     </div>
 
-                    <div className="grid grid-cols-4 gap-1.5 min-[430px]:gap-2">
+                    <div className="grid grid-cols-3 gap-1.5 min-[430px]:gap-2">
                       {quickAmounts.map((amount) => (
                         <Button
                           key={amount}
@@ -953,6 +974,7 @@ export function PaymentDialogContent({
                       allowDecimal={allowDecimalAmount}
                       clearLabel={t("pos.clearAmount")}
                       confirmLabel={t("pos.numpadConfirm")}
+                      confirmDisabled={Boolean(validation) || invoicePrinting}
                       exactLabel={t("pos.exactAmount")}
                       backspaceLabel={t("pos.backspaceAmount")}
                       onBackspace={backspaceActiveAmount}
@@ -1047,13 +1069,15 @@ export function PaymentDialogContent({
                 )}
               </div>
             </section>
+            </div>
 
             <aside
-              className="flex min-h-0 flex-col border-t border-border bg-background p-2 pb-[calc(0.5rem+var(--pos-system-bottom-safe-area))] sm:p-3 sm:pb-[calc(0.75rem+var(--pos-system-bottom-safe-area))] md:col-span-2 lg:col-span-1 lg:border-l lg:border-t-0 lg:p-4 lg:pb-[calc(1rem+var(--pos-system-bottom-safe-area))]"
+              data-pos-payment-summary="true"
+              className="relative z-10 flex min-h-0 shrink-0 flex-col border-t border-border bg-background p-3 pb-[calc(0.75rem+var(--pos-system-bottom-safe-area))] md:overflow-y-auto md:overscroll-contain lg:border-l lg:border-t-0 lg:p-4 lg:pb-[calc(1rem+var(--pos-system-bottom-safe-area))]"
               data-pos-keypad-ignore="true"
             >
               <DocumentLogoCheckbox
-                className="mb-2 shrink-0 rounded-md border border-border px-3"
+                className="mb-2 hidden shrink-0 rounded-md border border-border px-3 md:flex"
                 checked={workflow.documentLogo.checked}
                 onCheckedChange={workflow.documentLogo.setShowLogo}
                 disabled={processing || invoicePrinting}
@@ -1065,10 +1089,6 @@ export function PaymentDialogContent({
                       label: t("pos.amountDue"),
                       value: money(totalAmount),
                       tone: "primary",
-                    },
-                    {
-                      label: t("pos.amountReceived"),
-                      value: money(payment.received),
                     },
                     {
                       label:
@@ -1092,38 +1112,12 @@ export function PaymentDialogContent({
                   >
                     {t(validation)}
                   </p>
-                ) : (
-                  <p className="line-clamp-2 min-h-4 text-xs leading-tight font-semibold text-muted-foreground">
-                    {selectedTab ? t(selectedTab.labelKey) : t("pos.paymentTitle")}
-                  </p>
-                )}
+                ) : null}
 
-                <div className="grid grid-cols-[2.75rem_minmax(0,1fr)_minmax(0,1.25fr)] gap-1.5">
+                <div>
                   <Button
                     type="button"
-                    variant="outline"
-                    className="size-11 min-w-0 border-warning/30 bg-warning/20 px-0 text-warning-text hover:bg-warning/30 hover:text-warning-text dark:bg-warning/20 dark:hover:bg-warning/30"
-                    aria-label={t("pos.printInvoice")}
-                    title={t("pos.printInvoice")}
-                    disabled={!canPrintInvoice}
-                    onClick={() => void handlePrintInvoice()}
-                  >
-                    {invoicePrinting && printFeedback.preparing ? <Spinner /> : <Printer />}
-                    <span className="sr-only">{t("pos.printInvoice")}</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    className="h-11 min-w-0 border-destructive/20 px-2"
-                    disabled={processing || invoicePrinting}
-                    onClick={() => onOpenChange(false)}
-                  >
-                    <X data-icon="inline-start" aria-hidden="true" />
-                    <span className="truncate">{t("pos.closePaymentWindow")}</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    className="h-11 min-w-0 px-2 font-bold"
+                    className="h-12 w-full min-w-0 px-3 text-base font-bold"
                     disabled={Boolean(validation) || processing || invoicePrinting}
                     onClick={requestSubmit}
                   >
@@ -1137,7 +1131,7 @@ export function PaymentDialogContent({
                 </div>
               </div>
 
-              <div className="hidden min-h-0 gap-1.5 md:grid md:grid-cols-[minmax(0,1fr)_auto] md:grid-rows-1 md:gap-2 lg:flex-1 lg:grid-cols-1 lg:grid-rows-[minmax(0,1fr)_auto]">
+              <div className="hidden min-h-0 gap-1.5 md:grid md:grid-cols-1 md:grid-rows-[auto_auto] md:gap-2 lg:flex-1 lg:grid-rows-[minmax(0,1fr)_auto]">
                 {/* สรุปยอดเป็นกล่องเดียวแบบใบเสร็จ: ยอดต้องชำระเด่นสุด แล้วรับเงิน/เงินทอนเป็นแถวใต้ —
                     เงินทอนสีเขียว ยอดค้างสีแดง ให้แคชเชียร์แยกได้ทันทีว่าต้องทอนหรือยังขาดอยู่ */}
                 <div className="grid min-h-0 grid-cols-3 gap-1.5 md:gap-2 lg:grid-cols-1 lg:content-start lg:self-start lg:gap-0 lg:overflow-hidden lg:rounded-xl lg:border lg:border-border lg:bg-card">
@@ -1169,7 +1163,7 @@ export function PaymentDialogContent({
                   />
                 </div>
 
-                <div className="grid content-end gap-1.5 md:w-65 md:gap-2 lg:w-auto">
+                <div className="grid min-w-0 content-end gap-1.5 md:gap-2">
                   {validation ? (
                     <p
                       role="alert"
@@ -1255,8 +1249,8 @@ export function PaymentDialogContent({
         onOpenChange={(nextOpen) => !processing && setConfirmOpen(nextOpen)}
       >
         <AlertDialogContent data-pos-payment-confirm-dialog="true" className="max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg gap-0 overflow-y-auto rounded-2xl p-0 shadow-2xl sm:max-w-xl">
-          <AlertDialogHeader className="w-full !place-items-center gap-2 border-b border-border bg-muted/25 px-5 py-6 !text-center sm:!place-items-center sm:px-8 sm:py-7 sm:!text-center">
-            <div className="mb-1 flex size-12 items-center justify-center justify-self-center rounded-full bg-primary/10 text-primary sm:size-14">
+          <AlertDialogHeader className="w-full !place-items-center gap-2 border-b border-border bg-muted/25 px-5 py-4 !text-center sm:!place-items-center sm:px-8 sm:py-7 sm:!text-center">
+            <div className="mb-1 flex size-12 items-center justify-center justify-self-center rounded-full bg-primary/10 text-primary-text sm:size-14">
               <ReceiptText className="size-6 sm:size-7" aria-hidden="true" />
             </div>
             <AlertDialogTitle className="w-full text-center text-xl font-black sm:text-2xl">
@@ -1310,7 +1304,7 @@ export function PaymentDialogContent({
                     "max-w-[65%] text-right text-lg font-black tabular-nums sm:text-xl",
                     payment.balance > 0
                       ? "text-destructive"
-                      : "text-primary",
+                      : "text-primary-text",
                   )}
                 >
                   {money(
@@ -1322,7 +1316,7 @@ export function PaymentDialogContent({
               </div>
             </dl>
 
-            <AlertDialogFooter className="mt-5 grid grid-cols-2 gap-3 sm:grid sm:grid-cols-2 sm:justify-stretch">
+            <AlertDialogFooter className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:justify-stretch">
               <AlertDialogCancel
                 className="h-12 text-base font-bold sm:h-14"
                 disabled={processing}

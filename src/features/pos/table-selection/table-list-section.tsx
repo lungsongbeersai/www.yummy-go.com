@@ -139,8 +139,8 @@ export function TableListSection({
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-table-canvas">
       <div className="flex shrink-0 flex-col gap-1.5 border-b border-border bg-card px-0 py-1.5 shadow-xs sm:px-4 xl:px-5 dark:bg-background dark:shadow-sm">
-        <div className="flex items-center gap-2">
-          <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-0 basis-full sm:basis-auto sm:flex-1">
             <TableFilterRail selectedValue={selectedZoneUuid || ZONE_ALL_VALUE}>
               <ToggleGroup
                 aria-label={t("pos.zoneJumpAria")}
@@ -177,11 +177,9 @@ export function TableListSection({
             </TableFilterRail>
           </div>
           {canAddZone || canAddTable ? (
-            <div className="hidden shrink-0 gap-2 sm:flex">
-              {/* ซ่อนทั้งปุ่มบนจอเล็ก (ไม่ใช่แค่ label) — งานเพิ่มโซน/โต๊ะเป็นงานตั้งค่าที่ไม่ได้ทำ
-                  บ่อยระหว่างขาย บนจอมือถือแถวนี้แน่นเกินไปแล้วจากแถบเลื่อนโซน */}
+            <div className="flex w-full flex-wrap justify-end gap-2 px-3 sm:w-auto sm:shrink-0 sm:px-0">
               {canAddZone ? (
-                <Button asChild aria-label={t("pos.addZone")} className="hidden h-8 rounded-full px-3 font-medium shadow-sm sm:inline-flex" size="sm" type="button" variant="outline">
+                <Button asChild aria-label={t("pos.addZone")} className="h-11 rounded-full px-3 font-medium shadow-sm" size="sm" type="button" variant="outline">
                   <Link href="/settings/zone">
                     <MapPinPlus aria-hidden="true" data-icon="inline-start" />
                     <span aria-hidden="true">{t("pos.addZone")}</span>
@@ -189,7 +187,7 @@ export function TableListSection({
                 </Button>
               ) : null}
               {canAddTable ? (
-                <Button asChild aria-label={t("pos.addTable")} className="hidden h-8 rounded-full px-3 font-medium shadow-sm sm:inline-flex" size="sm" type="button" variant="outline">
+                <Button asChild aria-label={t("pos.addTable")} className="h-11 rounded-full px-3 font-medium shadow-sm" size="sm" type="button" variant="outline">
                   <Link href="/settings/table">
                     <Plus aria-hidden="true" data-icon="inline-start" />
                     <span aria-hidden="true">{t("pos.addTable")}</span>

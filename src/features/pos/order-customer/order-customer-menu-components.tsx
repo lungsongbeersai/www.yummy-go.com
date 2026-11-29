@@ -69,7 +69,7 @@ export function EmployeeSortTabs({
           ? "border border-primary-foreground/25 bg-primary-foreground/15"
           : neutral
           ? "border border-primary/15 bg-primary/5"
-          : "border border-white/20 bg-white/15 dark:border-border dark:bg-muted",
+          : "border border-primary-foreground/20 bg-primary-foreground/15 dark:border-border dark:bg-muted",
         className
       )}
     >
@@ -87,7 +87,7 @@ export function EmployeeSortTabs({
                 ? "bg-transparent text-primary-foreground/85 hover:bg-primary-foreground/15 hover:text-primary-foreground focus-visible:border-primary-foreground focus-visible:ring-primary-foreground"
                 : neutral
                 ? "bg-transparent text-foreground/75 hover:bg-primary/10 hover:text-foreground"
-                : "bg-transparent text-white/80 hover:bg-white/15 hover:text-white dark:text-muted-foreground dark:hover:bg-card dark:hover:text-foreground",
+                : "bg-transparent text-primary-foreground/80 hover:bg-primary-foreground/15 hover:text-primary-foreground dark:text-muted-foreground dark:hover:bg-card dark:hover:text-foreground",
               active &&
                 (onPrimary
                   ? "border-primary-foreground/70 bg-primary-foreground text-primary shadow-sm hover:bg-primary-foreground/90 hover:text-primary"
@@ -144,7 +144,7 @@ export function EmployeeSearchForm({
               ? "text-primary-text"
               : neutral
               ? "text-muted-foreground"
-              : "text-white/70 dark:text-muted-foreground"
+              : "text-primary-foreground/70 dark:text-muted-foreground"
           )}
         />
         <Input
@@ -156,7 +156,7 @@ export function EmployeeSearchForm({
               ? "border-primary-foreground/50 bg-card text-card-foreground placeholder:text-muted-foreground"
               : neutral
               ? "border-border bg-card text-foreground placeholder:text-muted-foreground"
-              : "border-white/25 bg-white/15 text-white placeholder:text-white/65 dark:border-border dark:bg-card dark:text-foreground dark:placeholder:text-muted-foreground"
+              : "border-primary-foreground/25 bg-primary-foreground/15 text-primary-foreground placeholder:text-primary-foreground/65 dark:border-border dark:bg-card dark:text-foreground dark:placeholder:text-muted-foreground"
           )}
           name="menu-search"
           placeholder={t("pos.searchMenu")}
@@ -306,13 +306,13 @@ export const EmployeeCategorySidebar = memo(function EmployeeCategorySidebar({
       aria-label={t("pos.menu")}
       className={cn(
         "relative hidden min-h-0 overflow-hidden bg-transparent p-1.5 md:flex",
-        neutral ? "text-foreground" : "text-white dark:text-foreground"
+        neutral ? "text-foreground" : "text-primary-foreground dark:text-foreground"
       )}
     >
       {!neutral ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-black/10 dark:hidden"
+          className="pointer-events-none absolute inset-0 bg-foreground/10 dark:hidden"
         />
       ) : null}
       <div className="relative flex min-h-0 flex-1 flex-col gap-2">
@@ -323,7 +323,7 @@ export const EmployeeCategorySidebar = memo(function EmployeeCategorySidebar({
                   key={index}
                   className={cn(
                     "h-[5.625rem] rounded-lg",
-                    neutral ? "bg-muted" : "bg-white/20"
+                    neutral ? "bg-muted" : "bg-primary-foreground/20"
                   )}
                 />
               ))
@@ -342,7 +342,7 @@ export const EmployeeCategorySidebar = memo(function EmployeeCategorySidebar({
                           "h-auto min-h-[5.625rem] w-full shrink-0 flex-col gap-1 rounded-lg border px-2 py-2 shadow-sm",
                           neutral
                             ? "border-border bg-muted text-foreground/90 hover:border-primary/40 hover:bg-accent hover:text-foreground focus-visible:ring-ring/60"
-                            : "border-white/20 bg-white/10 text-white/90 shadow-black/5 hover:border-white/45 hover:bg-white/20 hover:text-white focus-visible:ring-white/60 dark:border-border dark:bg-card dark:text-foreground/90 dark:shadow-black/20 dark:hover:border-primary/40 dark:hover:bg-accent dark:hover:text-foreground dark:focus-visible:ring-ring/60",
+                            : "border-primary-foreground/20 bg-primary-foreground/10 text-primary-foreground/90 shadow-foreground/5 hover:border-primary-foreground/45 hover:bg-primary-foreground/20 hover:text-primary-foreground focus-visible:ring-primary-foreground/60 dark:border-border dark:bg-card dark:text-foreground/90 dark:shadow-foreground/20 dark:hover:border-primary/40 dark:hover:bg-accent dark:hover:text-foreground dark:focus-visible:ring-ring/60",
                           // dark: มี selector &:is(.dark *) ซึ่ง specificity สูงกว่า utility เฉย ๆ (ดู
                           // @custom-variant dark ใน globals.css) — ต้องใส่ dark: ให้ active ด้วย ไม่งั้น
                           // dark:bg-card/dark:hover:bg-accent ด้านบนจะชนะ bg-primary เสมอในโหมดมืด ทำให้
@@ -433,7 +433,7 @@ export const EmployeeCategoryRail = memo(function EmployeeCategoryRail({
             !wide &&
               (neutral
                 ? "border-border bg-card"
-                : "border-white/20 bg-white/15 shadow-xl shadow-black/20 dark:border-border dark:bg-card dark:shadow-black/40")
+                : "border-primary-foreground/20 bg-primary-foreground/15 shadow-xl shadow-foreground/20 dark:border-border dark:bg-card dark:shadow-foreground/40")
           )}
         >
           <div className="flex gap-2">
@@ -457,7 +457,7 @@ export const EmployeeCategoryRail = memo(function EmployeeCategoryRail({
                       ? wide
                         ? "border-border bg-background text-foreground hover:border-primary/50 hover:bg-primary/5 hover:text-foreground"
                         : "border-border bg-muted text-foreground hover:border-primary/40 hover:bg-accent hover:text-foreground"
-                      : "border-white/15 bg-black/20 text-white hover:border-white/45 hover:bg-white/10 hover:text-white dark:border-border dark:bg-card dark:text-foreground dark:hover:border-primary/40 dark:hover:bg-accent dark:hover:text-foreground",
+                      : "border-primary-foreground/15 bg-foreground/20 text-primary-foreground hover:border-primary-foreground/45 hover:bg-primary-foreground/10 hover:text-primary-foreground dark:border-border dark:bg-card dark:text-foreground dark:hover:border-primary/40 dark:hover:bg-accent dark:hover:text-foreground",
                     // เหตุผลเดียวกับ EmployeeCategorySidebar ด้านบน — dark: ต้องมี selector เฉพาะให้ active ด้วย
                     active &&
                       (neutral

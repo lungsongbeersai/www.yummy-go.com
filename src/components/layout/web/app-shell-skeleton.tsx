@@ -51,13 +51,13 @@ export function AppShellSkeleton({ label }: { label?: string }) {
   const immersive = isImmersiveScreen(pathname);
   const fixed = isFixedDataScreen(pathname);
   // Touch-sized on phones/tablets like the real header controls.
-  const controlClassName = "size-11 sm:size-9";
+  const controlClassName = "size-11 sm:pointer-fine:size-9";
 
   return (
     <SidebarProvider
       open={!collapsed}
       onOpenChange={(open) => setCollapsed(!open)}
-      className={cn("app-shell text-foreground", fixed ? "h-screen overflow-hidden" : "min-h-screen")}
+      className={cn("app-shell text-foreground", fixed ? "h-dvh min-h-0 overflow-hidden" : "min-h-dvh")}
     >
       {!immersive ? (
         <Sidebar collapsible="icon" aria-hidden="true">
