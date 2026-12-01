@@ -40,6 +40,36 @@ async function step(name, run) {
   console.log(`PASS ${name}`);
 }
 async function click(locator) { assert.equal(await locator.count(), 1); await locator.click(); }
+async function verifyTicketLayout(columns) {
+  const board = page.getByTestId("cashflow-entry-tickets");
+  const tickets = board.getByRole("article");
+  await until(async () => await tickets.count() === 3, "one ticket per cashflow entry");
+  const expected = [["Other income fixture", "income", "+200 LAK"],
+    ["Shop expense fixture", "expense", "−30 LAK"], ["Other expense fixture", "expense", "−20 LAK"]];
+  for (const [note, direction, amount] of expected) {
+    const matching = tickets.filter({ has: page.locator("[data-entry-note]", { hasText: note }) });
+    assert.equal(await matching.count(), 1, `Exactly one ticket must display ${note}`);
+    assert.equal(await matching.getAttribute("data-direction"), direction);
+    assert.equal(await matching.locator("time").getAttribute("datetime"), today);
+    assert.equal((await matching.locator("[data-entry-amount]").textContent()).trim(), amount);
+    assert.equal((await matching.locator("[data-entry-note]").textContent()).trim(), note);
+    await matching.getByRole("button", { name: `${labels.cashflow.directions[direction]}: General operations`, exact: true }).waitFor();
+    await matching.getByRole("button", { name: `${labels.actions.edit} ${note}`, exact: true }).waitFor();
+    await matching.getByRole("button", { name: `${labels.actions.delete} ${note}`, exact: true }).waitFor();
+    assert(await matching.evaluate((element) => element.scrollWidth <= element.clientWidth + 1), "Ticket contents must fit their card");
+  }
+  const boxes = await Promise.all([0, 1, 2].map((index) => tickets.nth(index).boundingBox()));
+  assert(boxes.every(Boolean), "All tickets must have a visible layout box");
+  assert.equal(new Set(boxes.map((box) => Math.round(box.x))).size, columns, `Expected ${columns} ticket columns`);
+  assert(await board.evaluate((element) => element.scrollWidth <= element.clientWidth + 1), "Ticket board must not scroll horizontally");
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "Cashflow entries must fit the viewport");
+}
+async function screenshotTickets(name) {
+  const board = page.getByTestId("cashflow-entry-tickets");
+  const target = page.viewportSize().width < 768 ? board.getByRole("article").first() : board;
+  await target.scrollIntoViewIfNeeded();
+  await target.screenshot({ path: join(artifacts, name), animations: "disabled" });
+}
 async function screenshot(name, resetScroll = true) {
   await until(async () => await page.locator("[data-sonner-toast]").count() === 0, "notification stack clears before visual review", 20_000);
   await until(async () => await page.locator('[data-slot="dialog-overlay"][data-state="closed"]').count() === 0,
@@ -212,8 +242,12 @@ async function startFrontend() {
     if (nextProcess.exitCode !== null) throw new Error(nextOutput);
     try { return (await fetch(`${webOrigin}/app-version.json`, { signal: AbortSignal.timeout(1000) })).ok; } catch { return false; }
   }, "local frontend", 60_000);
-  const warmed = await fetch(`${webOrigin}/finance/categories`, { signal: AbortSignal.timeout(300_000) });
-  assert.equal(warmed.status, 200, `Fixture route compilation failed: ${nextOutput}`);
+  // Compile each workspace route before measuring browser interactions; native
+  // compatibility CSS passes can exceed the interaction timeout on a cold cache.
+  for (const path of ["/finance/categories", "/finance/entries", "/report/income-expenses"]) {
+    const warmed = await fetch(`${webOrigin}${path}`, { signal: AbortSignal.timeout(300_000) });
+    assert.equal(warmed.status, 200, `Fixture route compilation failed for ${path}: ${nextOutput}`);
+  }
 }
 
 async function context(role = 1, viewport = { width: 390, height: 844 }) {
@@ -250,13 +284,16 @@ async function compactForm() {
   await dialog.locator("#cashflow-form-date").waitFor();
   await dialog.locator("#cashflow-form-amount").waitFor();
   await dialog.locator("#cashflow-form-note").waitFor();
-  const bounds = await dialog.boundingBox();
-  assert(bounds);
-  for (const name of [labels.actions.cancel, labels.actions.save]) {
-    const control = await dialog.getByRole("button", { name, exact: true }).boundingBox();
-    assert(control && control.x >= bounds.x && control.x + control.width <= bounds.x + bounds.width,
-      `${name} must stay inside the compact dialog without horizontal scrolling`);
-  }
+  // Read all bounds in the same layout frame after a viewport change.
+  await until(async () => dialog.evaluate((element, names) => {
+    const bounds = element.getBoundingClientRect();
+    return names.every((name) => {
+      const button = [...element.querySelectorAll("button")].find((control) => control.textContent.trim() === name);
+      if (!button) return false;
+      const control = button.getBoundingClientRect();
+      return control.x >= bounds.x && control.x + control.width <= bounds.x + bounds.width;
+    });
+  }, [labels.actions.cancel, labels.actions.save]), "compact dialog buttons fit after responsive layout settles", 5000);
   return dialog;
 }
 
@@ -358,21 +395,26 @@ try {
     await addEntry("income", "Other income fixture", 200);
     await addEntry("expense", "Shop expense fixture", 30);
     await addEntry("expense", "Other expense fixture", 20);
+    await verifyTicketLayout(1);
     await screenshot("entries-mobile.png");
-    assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "Mobile entries must not overflow");
+    await screenshotTickets("entry-tickets-mobile.png");
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await verifyTicketLayout(2);
+    await screenshot("entries-tablet.png");
+    await screenshotTickets("entry-tickets-tablet.png");
     await page.setViewportSize({ width: 1460, height: 1000 });
-    await page.getByText("Other income fixture", { exact: true }).filter({ visible: true }).waitFor();
-    const headers = await page.getByRole("table").getByRole("columnheader").allTextContents();
-    assert.deepEqual(headers.map((heading) => heading.trim()), [labels.cashflow.fields.date,
-      labels.cashflow.fields.category, labels.cashflow.fields.amount, labels.cashflow.fields.note]);
+    await verifyTicketLayout(3);
     await screenshot("entries-desktop.png");
+    await screenshotTickets("entry-tickets-desktop.png");
     await page.setViewportSize({ width: 390, height: 844 });
   });
-  await step("Edit amount and note through the same compact form", async () => {
+  await step("Edit amount and preserve a long multiline note in a ticket", async () => {
+    const longNote = `Edited shop expense fixture\n${"ລາຍຈ່າຍຮ້ານ ".repeat(18)}\n${"long-reference-".repeat(16)}`;
+    const largeAmount = 999999999999.99;
     await click(page.getByRole("button", { name: `${labels.actions.edit} Shop expense fixture`, exact: true }));
     let dialog = await compactForm();
-    await dialog.locator("#cashflow-form-amount").fill("35");
-    await dialog.locator("#cashflow-form-note").fill("Edited shop expense fixture");
+    await dialog.locator("#cashflow-form-amount").fill(String(largeAmount));
+    await dialog.locator("#cashflow-form-note").fill(longNote);
     await page.setViewportSize({ width: 1460, height: 1000 });
     await compactForm();
     await screenshot("entry-form-desktop.png");
@@ -380,11 +422,26 @@ try {
     await compactForm();
     await click(dialog.getByRole("button", { name: labels.actions.save, exact: true }));
     await dialog.waitFor({ state: "hidden" });
-    await page.getByText("Edited shop expense fixture", { exact: true }).filter({ visible: true }).waitFor();
-    const saved = (await database.query("SELECT amount,note,version FROM tb_cashflow_entry WHERE note='Edited shop expense fixture'")).rows[0];
-    assert.equal(Number(saved.amount), 35);
+    const ticket = page.getByTestId("cashflow-entry-tickets").getByRole("article")
+      .filter({ has: page.locator("[data-entry-note]", { hasText: "Edited shop expense fixture" }) });
+    await ticket.waitFor();
+    const noteNode = ticket.locator("[data-entry-note]");
+    assert.equal(await noteNode.textContent(), longNote, "Ticket must retain the complete note, including line breaks");
+    assert.equal((await ticket.locator("[data-entry-amount]").textContent()).trim(), "−999,999,999,999.99 LAK");
+    for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1460, height: 1000 }]) {
+      await page.setViewportSize(viewport);
+      assert(await ticket.evaluate((element) => [element, ...element.querySelectorAll("[data-entry-note], [data-entry-amount]")]
+        .every((node) => node.scrollWidth <= node.clientWidth + 1)), "Long notes and large amounts must wrap inside their ticket");
+      assert(["pre-wrap", "break-spaces"].includes(await noteNode.evaluate((element) => getComputedStyle(element).whiteSpace)),
+        "Ticket notes must visibly preserve line breaks");
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await screenshot("entry-ticket-long-note-mobile.png");
+    const saved = (await database.query("SELECT amount,note,version FROM tb_cashflow_entry WHERE note=$1", [longNote])).rows[0];
+    assert.equal(Number(saved.amount), largeAmount);
+    assert.equal(saved.note, longNote);
     assert.equal(saved.version, 2);
-    await click(page.getByRole("button", { name: `${labels.actions.edit} Edited shop expense fixture`, exact: true }));
+    await click(ticket.getByRole("button", { name: new RegExp(`^${labels.actions.edit} Edited shop expense fixture`) }));
     dialog = await compactForm();
     await dialog.locator("#cashflow-form-amount").fill("30");
     await dialog.locator("#cashflow-form-note").fill("Shop expense fixture");
@@ -392,13 +449,15 @@ try {
     await dialog.waitFor({ state: "hidden" });
     await page.getByText("Shop expense fixture", { exact: true }).filter({ visible: true }).waitFor();
   });
-  await step("Select category badges to display their records", async () => {
+  await step("Select a ticket category to display its records", async () => {
     const bar = page.getByTestId("cashflow-category-badges");
     const filtered = page.waitForResponse((response) => {
       const url = new URL(response.url());
       return url.pathname === "/api/v1/cashflow/entries" && Boolean(url.searchParams.get("category_uuid_fk"));
     });
-    await click(bar.getByRole("button", { name: "General operations", exact: true }));
+    const incomeTicket = page.getByTestId("cashflow-entry-tickets").getByRole("article")
+      .filter({ has: page.locator("[data-entry-note]", { hasText: "Other income fixture" }) });
+    await click(incomeTicket.getByRole("button", { name: `${labels.cashflow.directions.income}: General operations`, exact: true }));
     const result = await filtered.then((response) => response.json());
     assert.equal(result.pagination.total, 3);
     assert.equal(await bar.getByRole("button", { name: "General operations", exact: true }).getAttribute("aria-pressed"), "true");
@@ -409,7 +468,8 @@ try {
     assert.equal((await database.query("SELECT COUNT(*)::int AS total FROM tb_cashflow_entry WHERE deleted_at IS NULL")).rows[0].total, 3);
   });
   await step("Switch income and expense list segments without mixing records", async () => {
-    const group = page.getByRole("group", { name: labels.cashflow.directionLabel, exact: true });
+    const group = page.getByRole("region", { name: labels.report.filters.currentFilters, exact: true })
+      .getByRole("group", { name: labels.cashflow.directionLabel, exact: true });
     for (const [direction, count, note, absent] of [
       ["income", 1, "Other income fixture", "Shop expense fixture"],
       ["expense", 2, "Shop expense fixture", "Other income fixture"],
