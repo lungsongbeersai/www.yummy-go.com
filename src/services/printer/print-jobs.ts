@@ -48,6 +48,9 @@ import type {
 
 const printerQueues = new Map<string, Promise<void>>();
 const printExecutions = new Map<string, Promise<KitchenPrintResult>>();
+// A requester can observe a job in the same WebView that hosts its printer.
+// Its status Promise must never reserve the physical executor waiting on it.
+const printObservations = new Map<string, Promise<KitchenPrintResult>>();
 const printAcknowledgements = new Map<string, Promise<void>>();
 const printExecutionProgress = new Map<string, {
   latest?: PrintProgress;
@@ -1848,7 +1851,11 @@ export async function executeKitchenPrintJobs(input: ExecuteKitchenPrintInput): 
   }
 
   const onProgress = observePrintExecution(jobUuid, input.onProgress);
-  const existing = printExecutions.get(jobUuid);
+  const executions = shouldDeferSharedPrintToOwner({
+    pendingRemoteShared: input.pending_query?.remote_shared_print,
+    queuedRemoteShared: input.print_job?.remote_shared_print,
+  }) ? printObservations : printExecutions;
+  const existing = executions.get(jobUuid);
   if (existing) return existing;
 
   const execution = executePrintJobs({ ...input, onProgress }, {
@@ -1857,25 +1864,33 @@ export async function executeKitchenPrintJobs(input: ExecuteKitchenPrintInput): 
     kitchenSemantics: true,
     requireCompletionConfirmation: true,
   });
-  trackPrintExecution(jobUuid, execution);
+  trackPrintExecution(jobUuid, execution, executions);
   return execution;
 }
 
-function trackPrintExecution(jobUuid: string, execution: Promise<KitchenPrintResult>) {
-  printExecutions.set(jobUuid, execution);
+function trackPrintExecution(
+  jobUuid: string,
+  execution: Promise<KitchenPrintResult>,
+  executions: Map<string, Promise<KitchenPrintResult>>,
+) {
+  executions.set(jobUuid, execution);
   const cleanup = () => {
-    if (printExecutions.get(jobUuid) === execution) {
-      printExecutions.delete(jobUuid);
+    if (executions.get(jobUuid) !== execution) return;
+    executions.delete(jobUuid);
+    if (!printExecutions.has(jobUuid) && !printObservations.has(jobUuid)) {
+      const progress = printExecutionProgress.get(jobUuid);
+      if (progress) {
+        progress.settled = true;
+        progress.observers.clear();
+      }
       printExecutionProgress.delete(jobUuid);
     }
   };
   void execution.then(() => {
-    const progress = printExecutionProgress.get(jobUuid);
-    if (progress) {
-      progress.settled = true;
-      progress.observers.clear();
-    }
-    const acknowledgement = printAcknowledgements.get(jobUuid);
+    // Only a physical executor owns the delivery/ACK reservation. Observers
+    // never block a receiver and cannot erase another actor's live progress.
+    const acknowledgement = executions === printExecutions
+      ? printAcknowledgements.get(jobUuid) : undefined;
     if (acknowledgement) void acknowledgement.then(cleanup);
     else cleanup();
   }, cleanup);
@@ -1892,13 +1907,17 @@ function executeDocumentPrintJobs(
   }
 
   const onProgress = observePrintExecution(jobUuid, input.onProgress);
-  const existing = printExecutions.get(jobUuid);
+  const executions = shouldDeferSharedPrintToOwner({
+    pendingRemoteShared: input.pending_query?.remote_shared_print,
+    queuedRemoteShared: input.print_job?.remote_shared_print,
+  }) ? printObservations : printExecutions;
+  const existing = executions.get(jobUuid);
   if (existing) return existing;
 
   const execution = executePrintJobs({ ...input, onProgress }, {
     ack: true, idempotent: true, backgroundAcknowledgement: true,
   });
-  trackPrintExecution(jobUuid, execution);
+  trackPrintExecution(jobUuid, execution, executions);
   return execution;
 }
 
