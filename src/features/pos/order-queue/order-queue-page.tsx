@@ -20,6 +20,7 @@ import { BlockingLoadingDialog } from "@/components/common/blocking-loading-dial
 import { LoadingState } from "@/components/common/loading-state";
 import { useIsNativeShellActive } from "@/hooks/use-native-shell-active";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { currentKitchenCancelPermission, useKitchenCancelPermission } from "@/hooks/use-kitchen-cancel-permission";
 import { cn } from "@/lib/utils";
 import { useNativeHeaderStore } from "@/stores/native-header-store";
 import { useOrderQueueAlerts } from "@/features/pos/order-queue/use-order-queue-alerts";
@@ -36,6 +37,7 @@ import { OrderQueueTicketBoard } from "@/features/pos/order-queue/order-queue-ti
 import { manageQueueUrgencyTier } from "@/features/pos/order-queue/order-queue-urgency";
 import {
   buildOrderQueueTabs,
+  canCancelQueueItem,
   canSelectQueueItem,
   displayWaitMinutes,
   formatQueueWait,
@@ -80,6 +82,7 @@ function useMinutesSinceLoad(loadedAt: number) {
 export function OrderQueuePage() {
   const { t } = useTranslation();
   const user = useAuthStore((state) => state.user);
+  const canCancelKitchen = useKitchenCancelPermission();
   const language = useAppStore((state) => state.language);
   const showToast = useToastStore((state) => state.show);
   const isMobile = useIsMobile();
@@ -147,12 +150,16 @@ export function OrderQueuePage() {
   const allSelectableSelected =
     selectableItems.length > 0 &&
     selectableItems.every((item) => selectedUuids.has(item.order_item_uuid));
+  const canCancelSelectedItems =
+    selectedItems.length > 0 &&
+    selectedItems.every((item) => canCancelQueueItem(item, status, canCancelKitchen));
   const rows: OrderQueueRow[] = items.map((item, index) => ({
     item,
     position: index + 1,
     waitMinutes: displayWaitMinutes(item.open_minutes, minutesSinceLoad, status),
     selected: selectedUuids.has(item.order_item_uuid),
     selectable: isSelectable && canSelectQueueItem(item, status),
+    canCancel: canCancelQueueItem(item, status, canCancelKitchen),
     acting: actingUuid === item.order_item_uuid
   }));
   // เรียงตามเวลายืนยัน ไม่ได้เรียงตามเวลารอ — summarizeQueue หาค่าสูงสุดจากทุกแถวเอง
@@ -379,7 +386,8 @@ export function OrderQueuePage() {
   }
 
   function openCancelDialog() {
-    if (!selectedItems.length) return;
+    if (!selectedItems.length ||
+      !selectedItems.every((item) => canCancelQueueItem(item, status, currentKitchenCancelPermission()))) return;
     setCancelReason("");
     setReasonTouched(false);
     setCancelDialogOpen(true);
@@ -388,6 +396,7 @@ export function OrderQueuePage() {
   // ปุ่ม cancel บนรายการเดียวในลิสต์ — เลือกแค่ใบนี้ใบเดียวแล้วเปิด dialog ทันที ใช้ flow
   // ขอเหตุผล + cancelOrderItems เดียวกับการยกเลิกแบบติ๊กเลือกหลายใบทุกอย่าง ไม่มี API แยก
   function openCancelDialogForItem(item: OrderQueueItem) {
+    if (!canCancelQueueItem(item, status, currentKitchenCancelPermission())) return;
     setSelectedUuids(new Set([item.order_item_uuid]));
     setCancelReason("");
     setReasonTouched(false);
@@ -398,7 +407,8 @@ export function OrderQueuePage() {
     setReasonTouched(true);
     const reason = cancelReason.trim();
 
-    if (!branchUuid || !user?.uuid || !reason || !selectedItems.length || saving) return;
+    if (!branchUuid || !user?.uuid || !reason || !selectedItems.length || saving ||
+      !selectedItems.every((item) => canCancelQueueItem(item, status, currentKitchenCancelPermission()))) return;
 
     const orderItemUuids = selectedItems.map((item) => item.order_item_uuid);
     setCancelDialogOpen(false);
@@ -500,6 +510,7 @@ export function OrderQueuePage() {
               item={row.item}
               position={row.position}
               selectable={row.selectable}
+              canCancel={row.canCancel}
               selected={row.selected}
               status={status}
               waitMinutes={row.waitMinutes}
@@ -641,12 +652,12 @@ export function OrderQueuePage() {
               {t("orderQueue.clearSelection")}
             </Button>
 
-            {status === OrderItemStatus.WAITING_CONFIRM || status === OrderItemStatus.SENT_TO_KITCHEN ? (
+            {status === OrderItemStatus.WAITING_CONFIRM || (status === OrderItemStatus.SENT_TO_KITCHEN && canCancelKitchen) ? (
               <Button
                 type="button"
                 variant="destructive"
                 className="h-11 bg-destructive text-destructive-foreground hover:bg-destructive hover:brightness-90 dark:bg-destructive dark:hover:bg-destructive"
-                disabled={busy || selectedItems.length === 0}
+                disabled={busy || !canCancelSelectedItems}
                 onClick={openCancelDialog}
               >
                 <Ban data-icon="inline-start" />

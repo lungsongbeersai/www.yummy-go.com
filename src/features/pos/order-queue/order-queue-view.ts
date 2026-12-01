@@ -25,6 +25,7 @@ export interface OrderQueueRow {
   waitMinutes: number;
   selected: boolean;
   selectable: boolean;
+  canCancel: boolean;
   acting: boolean;
 }
 
@@ -234,6 +235,18 @@ export function canSelectQueueItem(
   if (status === OrderItemStatus.CANCELLED) return false;
   if (status === OrderItemStatus.SERVED) return false;
   return Boolean(queueItemAction(item));
+}
+
+export function canCancelQueueItem(
+  item: OrderQueueItem,
+  status: number,
+  canCancelKitchen: boolean
+): boolean {
+  if (!canSelectQueueItem(item, status)) return false;
+  const itemStatus = Number(item.order_item_status);
+  if (![0, 1, 2, 3].includes(itemStatus)) return false;
+  // Realtime updates can move a selected item into the kitchen before the tab changes.
+  return (itemStatus < 2 && !item.kitchen_print_queued) || canCancelKitchen;
 }
 
 const HEX_COLOR_PATTERN =

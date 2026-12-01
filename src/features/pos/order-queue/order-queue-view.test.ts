@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildOrderQueueTabs,
+  canCancelQueueItem,
   canSelectQueueItem,
   displayWaitMinutes,
   formatQueueWait,
@@ -120,6 +121,40 @@ describe("canSelectQueueItem", () => {
         4
       )
     ).toBe(false);
+  });
+});
+
+describe("canCancelQueueItem", () => {
+  it("keeps unsent cancellation available without kitchen cancellation permission", () => {
+    expect(canCancelQueueItem(item({ can_send_to_kitchen: true }), 1, false)).toBe(true);
+  });
+
+  it("requires permission once a waiting item has a durable kitchen print job", () => {
+    const queuedItem = item({ kitchen_print_queued: true });
+    expect(canCancelQueueItem(queuedItem, 1, false)).toBe(false);
+    expect(canCancelQueueItem(queuedItem, 1, true)).toBe(true);
+  });
+
+  it.each([2, 3])("requires permission for kitchen status %s while preserving serve selection", (order_item_status) => {
+    const sentItem = item({ order_item_status, can_send_to_kitchen: false, can_confirm_served: true });
+    expect(canCancelQueueItem(sentItem, 2, false)).toBe(false);
+    expect(canCancelQueueItem(sentItem, 2, true)).toBe(true);
+    expect(canSelectQueueItem(sentItem, 2)).toBe(true);
+  });
+
+  it("checks the item's latest status even while the waiting tab is still open", () => {
+    const sentItem = item({ order_item_status: 2, can_send_to_kitchen: false, can_confirm_served: true });
+    expect(canCancelQueueItem(sentItem, 1, false)).toBe(false);
+  });
+
+  it.each([4, 9, 99])("rejects completed and unknown status %s even with stale action flags", (order_item_status) => {
+    expect(canCancelQueueItem(item({ order_item_status, can_confirm_served: true }), 2, true)).toBe(false);
+  });
+
+  it("preserves view-only tabs and backend action restrictions", () => {
+    expect(canCancelQueueItem(item({ can_send_to_kitchen: false, can_confirm_served: false }), 1, true)).toBe(false);
+    expect(canCancelQueueItem(item({ can_confirm_served: true }), 4, true)).toBe(false);
+    expect(canCancelQueueItem(item({ can_confirm_served: true }), 9, true)).toBe(false);
   });
 });
 

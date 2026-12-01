@@ -23,6 +23,7 @@ import { usePrinterStore } from "@/stores/printer-store";
 import { useToastStore } from "@/stores/toast-store";
 import { createSessionGuard } from "@/stores/session-store-registry";
 import { useExportCurrent } from "@/hooks/use-export-current";
+import { currentKitchenCancelPermission, useKitchenCancelPermission } from "@/hooks/use-kitchen-cancel-permission";
 import type {
   CartItemAction,
   CartItemActionTarget,
@@ -118,6 +119,7 @@ export function useSelectedTableCartPanelWorkflow({
   const { t } = useTranslation();
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
+  const canCancelKitchen = useKitchenCancelPermission();
   const language = useAppStore((state) => state.language);
   const updateQty = usePosStore((state) => state.updateQty);
   const confirmKitchen = usePosStore((state) => state.confirmKitchen);
@@ -1136,6 +1138,11 @@ export function useSelectedTableCartPanelWorkflow({
 
   async function confirmItemAction(cancelQuantity?: number) {
     if (!itemActionTarget || !actionTargetUuid || actingItemUuid || itemActionInFlightRef.current) return;
+    if (itemActionTarget.action === "cancel" && !canCancelKitchen) {
+      setItemActionTarget(null);
+      return;
+    }
+    const isCurrentSession = createSessionGuard();
     itemActionInFlightRef.current = true;
 
     setActingItemUuid(actionTargetUuid);
@@ -1144,10 +1151,11 @@ export function useSelectedTableCartPanelWorkflow({
       // before another terminal changed or removed this item's persisted row.
       const expectedOrderUuid = firstCartOrderUuid(orders);
       await onTableActionComplete();
+      if (!isCurrentSession()) return;
       const latestCart = primaryCartOrder(usePosStore.getState().cart);
       const latestOrders = cartOrders(latestCart);
       const currentItem = firstCartOrderUuid(latestOrders) === expectedOrderUuid
-        ? currentCartItemAction(visibleCartItems(latestCart), actionTargetUuid, itemActionTarget.action)
+        ? currentCartItemAction(visibleCartItems(latestCart), actionTargetUuid, itemActionTarget.action, currentKitchenCancelPermission())
         : null;
       if (!currentItem) throw new CartItemActionUnavailableError();
       setItemActionTarget({ action: itemActionTarget.action, item: currentItem });
@@ -1526,6 +1534,7 @@ export function useSelectedTableCartPanelWorkflow({
   }
 
   function openItemAction(action: CartItemAction, item: CartItem) {
+    if (action === "cancel" && !canCancelKitchen) return;
     setItemActionTarget({ action, item });
   }
 

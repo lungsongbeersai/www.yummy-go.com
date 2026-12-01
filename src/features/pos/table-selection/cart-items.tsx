@@ -42,6 +42,7 @@ import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { TabsTrigger } from "@/components/ui/tabs";
 import { money } from "@/lib/format";
+import { useKitchenCancelPermission } from "@/hooks/use-kitchen-cancel-permission";
 import { promotionQuantity } from "@/lib/pos/cart-quantity";
 import { shouldUnoptimizeProductImage } from "@/lib/pos/product-media";
 import { cartItemSelectionNames, cartSelectionNames } from "@/lib/pos/set-child-options";
@@ -176,6 +177,7 @@ export function CartTabItems({
   splitSelectedItemUuids?: Map<string, number>;
   updatingItemUuid: string | null;
 }) {
+  const canCancelKitchen = useKitchenCancelPermission();
   if (!items.length) return <CartPanelEmpty cardSurface={cardSurface} />;
 
   return (
@@ -225,6 +227,7 @@ export function CartTabItems({
             acting={itemUuid === actingItemUuid}
             canConfirmKitchen={canConfirmKitchenItem(item)}
             canItemDiscount={canItemDiscount}
+            canCancelKitchen={canCancelKitchen}
             cardSurface={cardSurface}
             compact={compact}
             quantityOverride={
@@ -337,6 +340,7 @@ function CartItemRow({
   actionDisabled,
   canConfirmKitchen,
   canItemDiscount,
+  canCancelKitchen,
   cardSurface,
   compact,
   editable,
@@ -362,6 +366,7 @@ function CartItemRow({
   actionDisabled: boolean;
   canConfirmKitchen: boolean;
   canItemDiscount: boolean;
+  canCancelKitchen: boolean;
   cardSurface: boolean;
   compact: boolean;
   editable: boolean;
@@ -456,7 +461,9 @@ function CartItemRow({
       note
   );
   const isCanceled = isCanceledCartItem(item);
-  const { canCancel, canDelete } = cartItemRemovalActions(item, editable);
+  const removalActions = cartItemRemovalActions(item, editable);
+  const canCancel = canCancelKitchen && removalActions.canCancel;
+  const canDelete = removalActions.canDelete;
   const canConfirmServed =
     !editable &&
     statusValue !== 0 &&

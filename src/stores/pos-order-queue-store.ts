@@ -108,6 +108,12 @@ interface KitchenPrintRequest {
   print_job?: ConfirmToKitchenPrintJob;
 }
 
+function assertCurrentSession(isCurrentSession: () => boolean) {
+  if (!isCurrentSession()) {
+    throw new Error("Session changed while the request was in progress");
+  }
+}
+
 export function kitchenPrintRequests(
   response: SendToKitchenResponse
 ): KitchenPrintRequest[] {
@@ -436,6 +442,7 @@ export const usePosOrderQueueStore =
           index < total;
           index++
         ) {
+          assertCurrentSession(isCurrentSession);
           const orderItemUuid =
             params.order_item_uuids[index];
 
@@ -461,6 +468,7 @@ export const usePosOrderQueueStore =
 
               lang: params.lang
             });
+          assertCurrentSession(isCurrentSession);
 
           /*
            * Cancellation state is already
@@ -514,17 +522,15 @@ export const usePosOrderQueueStore =
             });
           }
 
+          assertCurrentSession(isCurrentSession);
           params.onProgress?.(
             index + 1,
             total
           );
         }
 
-        if (isCurrentSession()) {
-          set({
-            saving: false
-          });
-        }
+        assertCurrentSession(isCurrentSession);
+        set({ saving: false });
 
         // background: true — เหตุผลเดียวกับใน sendToKitchen ด้านบน กันจอกระพริบหลังกดปุ่ม
         await get().load({

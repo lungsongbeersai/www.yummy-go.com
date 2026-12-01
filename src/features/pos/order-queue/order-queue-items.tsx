@@ -48,8 +48,9 @@ interface QueueItemViewProps {
   position: number;
   status: OrderItemStatusType;
   selected: boolean;
-  /** true = ยกเลิกได้ด้วย (สถานะรอส่งครัว/ส่งครัวแล้วเท่านั้น — ดู canSelectQueueItem) */
+  /** Selection remains available for kitchen send/serve independently of cancellation. */
   selectable: boolean;
+  canCancel: boolean;
   acting: boolean;
   /** ตารางฝั่ง "Manage" เท่านั้น (แท็บรอยืนยันส่งครัว) — เกณฑ์สี/กะพริบตาม order-queue-urgency.ts */
   manageUrgency?: ManageQueueUrgencyTier;
@@ -350,6 +351,7 @@ export function OrderQueueTableRow({
   status,
   selected,
   selectable,
+  canCancel,
   acting,
   manageUrgency,
   lockedReason,
@@ -419,7 +421,7 @@ export function OrderQueueTableRow({
       </TableCell>
       <TableCell className="text-right">
         <div className="flex shrink-0 items-center justify-end gap-2">
-          {selectable ? (
+          {canCancel ? (
             <QueueCancelButton acting={acting} onCancel={onCancel} />
           ) : null}
           {action ? (

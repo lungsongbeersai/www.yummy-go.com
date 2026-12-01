@@ -19,6 +19,11 @@ describe("current cart item actions", () => {
     expect(currentCartItemAction([item("first", 1)], "first", "delete")).not.toBeNull();
     expect(currentCartItemAction([item("first", 2)], "first", "delete")).toBeNull();
   });
+  it("blocks kitchen cancellation without removing draft deletion", () => {
+    expect(currentCartItemAction([item("first", 2)], "first", "cancel", false)).toBeNull();
+    expect(currentCartItemAction([item("first", 3)], "first", "cancel", false)).toBeNull();
+    expect(currentCartItemAction([item("first", 1)], "first", "delete", false)).not.toBeNull();
+  });
   it("recognizes the API missing-item errors without hiding other failures", () => {
     expect(isMissingCartItemError(new Error("ບໍ່ພົບ order item"))).toBe(true);
     expect(isMissingCartItemError(new Error("ບໍ່ພົບ order item ຂອງໂຕະນີ້"))).toBe(true);

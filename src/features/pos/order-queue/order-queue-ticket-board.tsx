@@ -214,7 +214,7 @@ function OrderQueueTicketLine({
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
-  const { item, selectable, selected, acting, waitMinutes, position } = row;
+  const { item, selectable, canCancel, selected, acting, waitMinutes, position } = row;
   const action = queueItemAction(item);
   const isManage = status === OrderItemStatus.WAITING_CONFIRM;
   const finished = status === OrderItemStatus.SERVED || status === OrderItemStatus.CANCELLED;
@@ -275,7 +275,7 @@ function OrderQueueTicketLine({
       {selectable || action || finished ? (
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
           {finished ? <QueueStateBadge item={item} status={status} className="mr-auto" /> : null}
-          {selectable ? <QueueCancelButton acting={acting} onCancel={onCancel} /> : null}
+          {canCancel ? <QueueCancelButton acting={acting} onCancel={onCancel} /> : null}
           {action ? (
             <QueueActionButton
               acting={acting}
