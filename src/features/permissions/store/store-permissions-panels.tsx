@@ -28,6 +28,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { SETTINGS_ACCENT } from "@/features/settings/shared/settings-tones";
+import { KITCHEN_CANCEL_ACTION_PATH } from "@/lib/permission-actions";
 import { cn } from "@/lib/utils";
 import type {
   StorePermissionMenu,
@@ -311,6 +312,7 @@ export function PermissionGroupList({
                 {submenus.map((submenu) => {
                   const checked = checkedSet.has(submenu.sub_id);
                   const inputId = `permission-submenu-${submenu.sub_id}`;
+                  const kitchenCancelAction = submenu.sub_path === KITCHEN_CANCEL_ACTION_PATH;
                   return (
                     <Label
                       key={submenu.sub_id}
@@ -327,9 +329,9 @@ export function PermissionGroupList({
                         onCheckedChange={(next) => onToggleSubmenu(submenu.sub_id, next === true)}
                       />
                       <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate text-xs font-medium">{submenu.sub_title || "-"}</span>
-                        <span className="truncate font-mono text-2xs text-muted-foreground" translate="no">
-                          {submenu.sub_path || "-"}
+                        <span className={cn("text-xs font-medium", kitchenCancelAction ? "whitespace-normal break-words" : "truncate")}>{submenu.sub_title || "-"}</span>
+                        <span className={cn("text-2xs text-muted-foreground", kitchenCancelAction ? "whitespace-normal" : "truncate font-mono")} translate={kitchenCancelAction ? undefined : "no"}>
+                          {kitchenCancelAction ? t("storePermissions.kitchenCancelActionHint") : submenu.sub_path || "-"}
                         </span>
                       </span>
                     </Label>

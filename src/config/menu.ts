@@ -12,6 +12,7 @@ import type { LucideIcon } from "lucide-react";
 import { CASHFLOW_MANAGE_STATUSES, ROLE_STATUS, STORE_BRANCH_VIEW_STATUSES } from "@/lib/permissions";
 
 export type MenuItem = {
+  actionPaths?: string[];
   is_header?: boolean;
   title: string;
   path?: string;

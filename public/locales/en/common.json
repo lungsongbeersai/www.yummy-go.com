@@ -1588,6 +1588,7 @@
     "access": "Access",
     "assignmentHint": "Tick the submenus this store and role should be allowed to see.",
     "assignmentTitle": "Menu access",
+    "kitchenCancelActionHint": "Allows cancelling kitchen-sent order items before checkout at Bankan Lao branch 3.",
     "cardTitle": "Employee access permissions",
     "clearAll": "Clear all",
     "collapseMenu": "Collapse {{title}}",

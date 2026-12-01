@@ -4,15 +4,16 @@ import { canCancelKitchenOrders, KITCHEN_CANCEL_RESTRICTED_BRANCH_UUID } from ".
 const staff = { uuid: "staff", branch_uuid: KITCHEN_CANCEL_RESTRICTED_BRANCH_UUID, status: 7 };
 
 describe("kitchen cancellation permissions", () => {
-  it("requires the cancel-sale grant for staff at Bankan Lao branch 3", () => {
+  it("requires the kitchen cancellation action grant for staff at Bankan Lao branch 3", () => {
     for (const status of [2, 3, 4, 5, 6, 7, 99]) {
       expect(canCancelKitchenOrders({ ...staff, status }, false)).toBe(false);
       expect(canCancelKitchenOrders({ ...staff, status }, true)).toBe(true);
     }
   });
 
-  it("preserves the existing super administrator contract", () => {
-    expect(canCancelKitchenOrders({ ...staff, status: 1 }, false)).toBe(true);
+  it("requires the dedicated grant for super administrators too", () => {
+    expect(canCancelKitchenOrders({ ...staff, status: 1 }, false)).toBe(false);
+    expect(canCancelKitchenOrders({ ...staff, status: 1 }, true)).toBe(true);
   });
 
   it("preserves other branches, including other branches of the same store", () => {

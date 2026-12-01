@@ -1,10 +1,65 @@
 import { describe, expect, it } from "vitest";
+import { firstNavigablePath } from "@/components/layout/shell-menu-helpers";
+import { KITCHEN_CANCEL_ACTION_PATH, permissionActionPaths, permissionNavigationItems } from "@/lib/permission-actions";
 import {
   buildSidebarPermissionMenuParams,
   normalizeSidebarPermissionMenuResponse
 } from "@/services/permissions/sidebar";
 
 describe("sidebar menu service helpers", () => {
+  const kitchenAction = {
+    checked: true, sub_id: "cancel-kitchen", sub_path: KITCHEN_CANCEL_ACTION_PATH,
+    sub_title: "Cancel kitchen orders before checkout", sub_status: 1,
+  };
+
+  it("preserves an action-only direct menu as capability metadata without page access", () => {
+    const menus = normalizeSidebarPermissionMenuResponse({ roles: [{ role_id: 3, menus: [{
+      menu_id: "orders", menu_title: "Orders", menu_path: "/order_manage", menu_type: "link",
+      menu_is_dropdown: false, menu_has_navigation: false, sub_detail: [kitchenAction],
+    }] }] }, 3);
+
+    expect(permissionActionPaths(menus)).toEqual([KITCHEN_CANCEL_ACTION_PATH]);
+    expect(menus[0].path).toBeUndefined();
+    expect(menus[0].children).toBeUndefined();
+    expect(permissionNavigationItems(menus)).toEqual([]);
+    expect(firstNavigablePath(menus)).toBeUndefined();
+  });
+
+  it("preserves the direct order page while hiding its separately granted action", () => {
+    const menus = normalizeSidebarPermissionMenuResponse({ roles: [{ role_id: 3, menus: [{
+      menu_id: "orders", menu_title: "Orders", menu_path: "/order_manage", menu_type: "link",
+      menu_is_dropdown: false, menu_has_navigation: true, sub_detail: [kitchenAction],
+    }] }] }, 3);
+
+    expect(menus[0].path).toBe("/order_manage");
+    expect(menus[0].children).toBeUndefined();
+    expect(permissionActionPaths(menus)).toEqual([KITCHEN_CANCEL_ACTION_PATH]);
+    expect(firstNavigablePath(permissionNavigationItems(menus))).toBe("/order_manage");
+  });
+
+  it("separates checked action grants from actual dropdown pages", () => {
+    const menus = normalizeSidebarPermissionMenuResponse({ roles: [{ role_id: 3, menus: [{
+      menu_id: "sales", menu_title: "Sales", menu_path: "/sale", menu_type: "dropdown",
+      menu_has_navigation: true, sub_detail: [kitchenAction, {
+        checked: true, sub_id: "sales-list", sub_path: "/sales/sales-list", sub_title: "Sales list", sub_status: 1,
+      }],
+    }] }] }, 3);
+
+    expect(menus[0].children?.map((child) => child.path)).toEqual(["/sales/sales-list"]);
+    expect(permissionActionPaths(menus)).toEqual([KITCHEN_CANCEL_ACTION_PATH]);
+  });
+
+  it.each([{ checked: false, sub_status: 1 }, { checked: true, sub_status: 0 }, { checked: true, sub_status: 2 }])(
+    "ignores ungranted or hidden staff actions: %s", (visibility) => {
+      const menus = normalizeSidebarPermissionMenuResponse({ roles: [{ role_id: 3, menus: [{
+        menu_id: "orders", menu_title: "Orders", menu_path: "/order_manage", menu_type: "link",
+        menu_has_navigation: false, sub_detail: [{ ...kitchenAction, ...visibility }],
+      }] }] }, 3);
+      expect(permissionActionPaths(menus)).toEqual([]);
+      expect(permissionNavigationItems(menus)).toEqual([]);
+    },
+  );
+
   it("builds permission menu request params", () => {
     expect(
       buildSidebarPermissionMenuParams({

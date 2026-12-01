@@ -2,6 +2,7 @@ import { apiRequest, ServiceError } from "@/lib/api";
 import { normalizeMenuIconName } from "@/lib/menu-icons";
 import { toApiLanguage } from "@/lib/language";
 import { canonicalRoute } from "@/lib/routes";
+import { isPermissionActionPath } from "@/lib/permission-actions";
 import { booleanFlag, numberValue, text } from "@/services/shared/normalizers";
 import { requiredText } from "@/services/shared/validators";
 
@@ -9,6 +10,7 @@ const SIDEBAR_MENU_ENDPOINT = "/api/v1/permission/menu";
 const PLC_ROLE_STATUS = 1;
 
 export interface SidebarPermissionMenuItem {
+  actionPaths?: string[];
   badgeText?: string;
   children?: SidebarPermissionMenuItem[];
   disabled?: boolean;
@@ -46,6 +48,7 @@ interface RawSidebarPermissionMenu {
   menu_icon?: string | null;
   menu_id?: string | null;
   menu_is_dropdown?: boolean | number | string;
+  menu_has_navigation?: boolean | number | string;
   menu_path?: string | null;
   menu_sort?: number | string | null;
   menu_title?: string | null;
@@ -104,6 +107,7 @@ function normalizeSubMenu(
   if (!canShowSubMenu(submenu, roleId)) return null;
 
   const path = canonicalRoute(text(submenu.sub_path));
+  if (isPermissionActionPath(path)) return null;
   const label = text(submenu.sub_title, path);
   const title = text(submenu.sub_id, path || label);
   if (!path && !label) return null;
@@ -121,6 +125,12 @@ function normalizeMenu(menu: RawSidebarPermissionMenu, roleId: number): SidebarP
   const label = text(menu.menu_title, path);
   const title = text(menu.menu_id, path || label);
   if (!path && !label) return null;
+
+  const actionPaths = Array.from(new Set((Array.isArray(menu.sub_detail) ? menu.sub_detail : [])
+    .filter((submenu) => canShowSubMenu(submenu, roleId))
+    .map((submenu) => text(submenu.sub_path))
+    .filter(isPermissionActionPath)));
+  const hasNavigation = menu.menu_has_navigation === undefined || booleanFlag(menu.menu_has_navigation);
 
   const children = sortByOrder(
     Array.isArray(menu.sub_detail)
@@ -140,13 +150,15 @@ function normalizeMenu(menu: RawSidebarPermissionMenu, roleId: number): SidebarP
     || text(menu.menu_type).toLowerCase() === "dropdown"
     || children.length > 0;
   const badgeText = booleanFlag(menu.menu_badge_show) ? text(menu.menu_badge_text) : "";
+  if (!hasNavigation && !children.length && !actionPaths.length) return null;
 
   return {
+    ...(actionPaths.length ? { actionPaths } : {}),
     ...(badgeText ? { badgeText } : {}),
     ...(dropdown && children.length ? { children } : {}),
     iconName: normalizeMenuIconName(menu.menu_icon),
     label,
-    path,
+    ...(hasNavigation ? { path } : {}),
     source: "permission-api",
     title
   };
