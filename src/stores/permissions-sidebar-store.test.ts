@@ -147,6 +147,31 @@ describe("permissions sidebar store", () => {
     expect(usePermissionsSidebarStore.getState().items).toEqual(menuItems);
   });
 
+  it("forces a new policy read without unmounting verified navigation or restoring an older grant", async () => {
+    const grantedItems = [{ ...menuItems[0], actionPaths: ["/posAll/actions/cancel-kitchen-order"] }];
+    const key = sidebarMenuCacheKey("store-1", 7, "la");
+    usePermissionsSidebarStore.setState({ requestKey: key, items: grantedItems });
+    const old = deferred<SidebarPermissionMenuItem[]>();
+    const fresh = deferred<SidebarPermissionMenuItem[]>();
+    fetchSidebarPermissionMenuMock.mockReturnValueOnce(old.promise).mockReturnValueOnce(fresh.promise);
+
+    const pollingRequest = usePermissionsSidebarStore.getState().load("store-1", 7, "la");
+    const openingRequest = usePermissionsSidebarStore.getState().load("store-1", 7, "la", { force: true });
+
+    expect(openingRequest).not.toBe(pollingRequest);
+    expect(fetchSidebarPermissionMenuMock).toHaveBeenCalledTimes(2);
+    expect(usePermissionsSidebarStore.getState()).toMatchObject({ items: grantedItems, loading: true });
+
+    fresh.resolve(menuItems);
+    await openingRequest;
+    expect(usePermissionsSidebarStore.getState()).toMatchObject({ items: menuItems, loading: false });
+
+    old.resolve(grantedItems);
+    await pollingRequest;
+    expect(usePermissionsSidebarStore.getState()).toMatchObject({ items: menuItems, loading: false });
+    expect(usePermissionsSidebarStore.getState().cache[key]).toEqual(menuItems);
+  });
+
   it("refreshes a saved active policy and invalidates all cached languages for it", async () => {
     const activeKey = sidebarMenuCacheKey("store-1", 3, "la");
     const englishKey = sidebarMenuCacheKey("store-1", 3, "en");

@@ -43,11 +43,14 @@ import { Spinner } from "@/components/ui/spinner";
 import { TabsTrigger } from "@/components/ui/tabs";
 import { money } from "@/lib/format";
 import { useKitchenCancelPermission } from "@/hooks/use-kitchen-cancel-permission";
+import { KITCHEN_CANCEL_RESTRICTED_STORE_UUID } from "@/lib/kitchen-cancel-permissions";
 import { promotionQuantity } from "@/lib/pos/cart-quantity";
 import { shouldUnoptimizeProductImage } from "@/lib/pos/product-media";
 import { cartItemSelectionNames, cartSelectionNames } from "@/lib/pos/set-child-options";
 import { cn } from "@/lib/utils";
 import type { CartItem } from "@/services/pos";
+import { authStoreUuid, useAuthStore } from "@/stores/auth-store";
+import { usePermissionsSidebarStore } from "@/stores/permissions-sidebar-store";
 import type { CartItemAction, CartTab } from "./types";
 import {
   cartItemActionUuid,
@@ -839,11 +842,22 @@ function CartItemActionMenu({
   pending: boolean;
   reprintKitchenDisabled: boolean;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const loadPermissions = usePermissionsSidebarStore((state) => state.load);
   const actionDisabled = disabled || !itemUuid;
 
+  function refreshPermissions(open: boolean) {
+    if (!open) return;
+    const user = useAuthStore.getState().user;
+    const storeUuid = authStoreUuid(user);
+    if (!user || storeUuid.trim().toLowerCase() !== KITCHEN_CANCEL_RESTRICTED_STORE_UUID) return;
+    // The POS may stay open while another terminal revokes this role's grant.
+    // Loading clears the cancellation capability until the API verifies it.
+    void loadPermissions(storeUuid, user.status, i18n.language, { force: true });
+  }
+
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={refreshPermissions}>
       <DropdownMenuTrigger asChild>
         <Button
           aria-label={t("common.actions")}

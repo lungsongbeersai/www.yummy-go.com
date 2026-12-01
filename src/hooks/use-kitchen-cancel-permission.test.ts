@@ -2,11 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthUser } from "@/stores/auth-store";
 import type { SidebarPermissionMenuItem } from "@/services/permissions/sidebar";
 import { currentKitchenCancelPermission } from "./use-kitchen-cancel-permission";
-import { KITCHEN_CANCEL_PERMISSION_PATH, KITCHEN_CANCEL_RESTRICTED_BRANCH_UUID } from "@/lib/kitchen-cancel-permissions";
+import { KITCHEN_CANCEL_PERMISSION_PATH, KITCHEN_CANCEL_RESTRICTED_STORE_UUID } from "@/lib/kitchen-cancel-permissions";
 
 const state = vi.hoisted(() => ({
   auth: { user: null as AuthUser | null },
-  sidebar: { items: [] as SidebarPermissionMenuItem[], requestKey: "" },
+  sidebar: { items: [] as SidebarPermissionMenuItem[], loading: false, requestKey: "" },
 }));
 
 vi.mock("@/stores/auth-store", () => ({
@@ -27,11 +27,11 @@ describe("current kitchen cancellation permission", () => {
   beforeEach(() => {
     state.auth.user = {
       uuid: "login-1", email: "staff@example.invalid", status: 7, profile: "",
-      branch_uuid: KITCHEN_CANCEL_RESTRICTED_BRANCH_UUID, branch_name: "Branch 3",
-      branch_tel: "", branch_address: "", store_uuid: "store-1", store_name: "Bankan", store_logo: "",
+      branch_uuid: "04da9368-68d3-4b1f-84e5-1e19e25c2964", branch_name: "Bankan Lao",
+      branch_tel: "", branch_address: "", store_uuid: KITCHEN_CANCEL_RESTRICTED_STORE_UUID, store_name: "Bankan", store_logo: "",
       store_table_status: 1,
     };
-    state.sidebar = { items: grant, requestKey: "store-1:7:la" };
+    state.sidebar = { items: grant, loading: false, requestKey: `${KITCHEN_CANCEL_RESTRICTED_STORE_UUID}:7:la` };
   });
 
   it("uses the verified grant for the current store and role", () => {
@@ -48,7 +48,7 @@ describe("current kitchen cancellation permission", () => {
     expect(currentKitchenCancelPermission()).toBe(true);
   });
 
-  it.each(["store-2:7:la", "store-1:3:la", "store-1:70:la", ""])("denies a menu with a different scope: %s", (requestKey) => {
+  it.each(["store-2:7:la", `${KITCHEN_CANCEL_RESTRICTED_STORE_UUID}:3:la`, `${KITCHEN_CANCEL_RESTRICTED_STORE_UUID}:70:la`, ""])("denies a menu with a different scope: %s", (requestKey) => {
     state.sidebar.requestKey = requestKey;
     expect(currentKitchenCancelPermission()).toBe(false);
   });
@@ -61,9 +61,30 @@ describe("current kitchen cancellation permission", () => {
     expect(currentKitchenCancelPermission()).toBe(true);
   });
 
+  it("hides a previously granted action while a fresh policy is loading", () => {
+    expect(currentKitchenCancelPermission()).toBe(true);
+    state.sidebar.loading = true;
+    expect(currentKitchenCancelPermission()).toBe(false);
+    state.sidebar.items = [];
+    state.sidebar.loading = false;
+    expect(currentKitchenCancelPermission()).toBe(false);
+  });
+
+  it("does not bypass the absent grant for phaeng's branch", () => {
+    state.sidebar.items = [];
+    expect(currentKitchenCancelPermission()).toBe(false);
+  });
+
+  it("preserves unrelated stores even while their sidebar policy is loading", () => {
+    state.auth.user = { ...state.auth.user!, store_uuid: "other-store" };
+    state.sidebar.items = [];
+    state.sidebar.loading = true;
+    expect(currentKitchenCancelPermission()).toBe(true);
+  });
+
   it("honors the super administrator's dedicated checkbox and its revocation", () => {
     state.auth.user = { ...state.auth.user!, status: 1 };
-    state.sidebar.requestKey = "store-1:1:la";
+    state.sidebar.requestKey = `${KITCHEN_CANCEL_RESTRICTED_STORE_UUID}:1:la`;
     state.sidebar.items = [];
     expect(currentKitchenCancelPermission()).toBe(false);
     state.sidebar.items = grant;
@@ -75,7 +96,7 @@ describe("current kitchen cancellation permission", () => {
   it("denies a reset or logged-out session even when old items remain", () => {
     state.sidebar.requestKey = "";
     expect(currentKitchenCancelPermission()).toBe(false);
-    state.sidebar.requestKey = "store-1:7:la";
+    state.sidebar.requestKey = `${KITCHEN_CANCEL_RESTRICTED_STORE_UUID}:7:la`;
     state.auth.user = null;
     expect(currentKitchenCancelPermission()).toBe(false);
   });

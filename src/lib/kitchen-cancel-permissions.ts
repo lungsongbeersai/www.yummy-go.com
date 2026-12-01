@@ -1,21 +1,25 @@
 import { KITCHEN_CANCEL_ACTION_PATH } from "@/lib/permission-actions";
 
-export const KITCHEN_CANCEL_RESTRICTED_BRANCH_UUID = "789ca90c-ab26-46f5-a190-c42141eec0af";
+export const KITCHEN_CANCEL_RESTRICTED_STORE_UUID = "455dc9ca-a130-4b94-9d24-b5ea9e79002f";
 export const KITCHEN_CANCEL_PERMISSION_PATH = KITCHEN_CANCEL_ACTION_PATH;
 
 interface KitchenCancelActor {
   uuid: string;
   branch_uuid: string;
   status: number;
+  store_uuid?: string;
+  store_uuid_fk?: string;
 }
 
-// This rollout applies only to Bankan Lao branch 3. Kitchen commitments on
-// open orders have their own action grant, independent of paid-bill voiding.
+// Bankan Lao's role policy applies to every branch in the store. Kitchen
+// commitments on open orders remain independent of paid-bill voiding.
 export function canCancelKitchenOrders(
   actor: KitchenCancelActor | null | undefined,
   hasKitchenCancelPermission: boolean,
 ) {
   if (!actor?.uuid || !actor.branch_uuid) return false;
-  if (actor.branch_uuid.toLowerCase() !== KITCHEN_CANCEL_RESTRICTED_BRANCH_UUID) return true;
+  const storeUuid = (actor.store_uuid || actor.store_uuid_fk || "").trim().toLowerCase();
+  if (!storeUuid) return false;
+  if (storeUuid !== KITCHEN_CANCEL_RESTRICTED_STORE_UUID) return true;
   return hasKitchenCancelPermission;
 }

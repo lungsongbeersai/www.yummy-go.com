@@ -9,15 +9,16 @@ import { usePermissionsSidebarStore } from "@/stores/permissions-sidebar-store";
 export function useKitchenCancelPermission() {
   const user = useAuthStore((state) => state.user);
   const { actionPaths } = useSidebarPermissionAccess();
-  return canCancelKitchenOrders(user, actionPaths.includes(KITCHEN_CANCEL_PERMISSION_PATH));
+  const loading = usePermissionsSidebarStore((state) => state.loading);
+  return canCancelKitchenOrders(user, !loading && actionPaths.includes(KITCHEN_CANCEL_PERMISSION_PATH));
 }
 
 // Async confirmations must re-read the current account and verified policy
 // after refreshing an order, rather than retaining the dialog's old grant.
 export function currentKitchenCancelPermission() {
   const user = useAuthStore.getState().user;
-  const { items, requestKey } = usePermissionsSidebarStore.getState();
+  const { items, loading, requestKey } = usePermissionsSidebarStore.getState();
   const scope = user ? `${authStoreUuid(user)}:${Number(user.status)}:` : "";
   const verifiedItems = scope && requestKey.startsWith(scope) ? items : [];
-  return canCancelKitchenOrders(user, permissionActionPaths(verifiedItems).includes(KITCHEN_CANCEL_PERMISSION_PATH));
+  return canCancelKitchenOrders(user, !loading && permissionActionPaths(verifiedItems).includes(KITCHEN_CANCEL_PERMISSION_PATH));
 }

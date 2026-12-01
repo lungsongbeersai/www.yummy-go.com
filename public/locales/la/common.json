@@ -1582,7 +1582,7 @@
     "access": "ສິດທິ",
     "assignmentHint": "ເລືອກ submenu ທີ່ຮ້ານ ແລະ role ນີ້ຄວນເຫັນ.",
     "assignmentTitle": "ການເຂົ້າເຖິງເມນູ",
-    "kitchenCancelActionHint": "ອະນຸຍາດຍົກເລີກລາຍການສົ່ງຄົວທີ່ຍັງບໍ່ເຊັກບິນ ຮ້ານ ບັນກັນ ສາຂາ 3.",
+    "kitchenCancelActionHint": "ອະນຸຍາດຍົກເລີກລາຍການສົ່ງຄົວທີ່ຍັງບໍ່ເຊັກບິນ ທຸກສາຂາຂອງຮ້ານ ບັນກັນ ລາວ.",
     "cardTitle": "ສິດທິເຂົ້າໃຊ້ຕາມ role ພະນັກງານ",
     "clearAll": "ລ້າງທັງໝົດ",
     "collapseMenu": "ພັບ {{title}}",

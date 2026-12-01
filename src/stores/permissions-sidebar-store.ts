@@ -10,6 +10,10 @@ import {
 import { createSessionGuard, registerSessionStoreReset } from "@/stores/session-store-registry";
 import { errorMessage } from "@/stores/store-utils";
 
+interface SidebarMenuLoadOptions {
+  force?: boolean;
+}
+
 interface SidebarMenuState {
   cache: Record<string, SidebarPermissionMenuItem[]>;
   error: string | null;
@@ -17,7 +21,7 @@ interface SidebarMenuState {
   loading: boolean;
   requestKey: string;
   clearActive: () => void;
-  load: (companyUuid: string, roleId: number, lang?: string) => Promise<void>;
+  load: (companyUuid: string, roleId: number, lang?: string, options?: SidebarMenuLoadOptions) => Promise<void>;
   refreshPolicy: (companyUuid: string, roleId: number) => Promise<void>;
   reset: () => void;
 }
@@ -64,9 +68,9 @@ export const usePermissionsSidebarStore = create<SidebarMenuState>()(
         pendingRequest = null;
         set({ error: null, items: [], loading: false, requestKey: "" });
       },
-      load: (companyUuid, roleId, lang) => {
+      load: (companyUuid, roleId, lang, options) => {
         const requestKey = sidebarMenuCacheKey(companyUuid, roleId, lang);
-        if (pendingRequest?.key === requestKey && get().loading) return pendingRequest.promise;
+        if (!options?.force && pendingRequest?.key === requestKey && get().loading) return pendingRequest.promise;
         const currentRequestId = ++requestId;
         const isCurrentSession = createSessionGuard();
         // Keep an already verified menu during background refreshes. A restored
