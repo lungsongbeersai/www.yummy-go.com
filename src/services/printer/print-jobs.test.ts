@@ -17,7 +17,7 @@ const transportMocks = vi.hoisted(() => ({
   resolvePrinterDeviceContext: vi.fn(),
   resolvePrinterDeviceIdentity: vi.fn(),
 }));
-const nativeMocks = vi.hoisted(() => ({ native: false, printTcp: vi.fn() }));
+const nativeMocks = vi.hoisted(() => ({ native: false, printTcp: vi.fn(), printSunmi: vi.fn() }));
 vi.mock("@capacitor/core", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@capacitor/core")>();
   return { ...actual, Capacitor: { ...actual.Capacitor,
@@ -26,6 +26,10 @@ vi.mock("@capacitor/core", async (importOriginal) => {
   } };
 });
 vi.mock("@/services/printer/mobile-tcp", () => ({ printMobileEscposOverTcp: nativeMocks.printTcp }));
+vi.mock("@/services/printer/sunmi-native", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/services/printer/sunmi-native")>();
+  return { ...actual, printSunmiEscpos: nativeMocks.printSunmi };
+});
 
 vi.mock("@/services/printer/agent-transport", () => transportMocks);
 
@@ -408,6 +412,7 @@ describe("an active print round owned by another browser execution", () => {
   beforeEach(() => {
     vi.resetModules();
     vi.resetAllMocks();
+    nativeMocks.native = false;
     vi.useFakeTimers();
     records = new Map();
     vi.stubGlobal("window", { localStorage: {
@@ -486,6 +491,191 @@ describe("an active print round owned by another browser execution", () => {
       acknowledgements: () => request.mock.calls.filter(([method]) => method === "post"),
     };
   }
+
+  it.each([
+    ["receipt", "executeInvoicePrintJobs", false],
+    ["kitchen", "executeKitchenPrintJobs", false],
+    ["report", "executeReportPrintJobs", false],
+    ["SUNMI receipt", "executeInvoicePrintJobs", true],
+  ] as const)("keeps an observer from occupying the same client's %s owner execution", async (kind, method, sunmi) => {
+    const jobUuid = `self-owner-observer-${kind}`;
+    const fixture = activeFixture(jobUuid);
+    const observerInput = sharedInput(jobUuid);
+    if (sunmi) {
+      nativeMocks.native = true;
+      const target = { agent_id: "sunmi-native", device_code: "android-native-self-owner",
+        print_mode: "sunmi_builtin", interface_value: "sunmi://builtin" };
+      const batches = fixture.payload.print_batch_payloads;
+      if (!batches?.[0]) throw new Error("Expected an isolated print batch");
+      Object.assign(batches[0], target, { mobile_escpos: { escpos_base64: "G0A=", interface_value: target.interface_value } });
+      for (const job of batches[0].jobs) Object.assign(job, target);
+      Object.assign(fixture.input.pending_query, target);
+      Object.assign(observerInput.pending_query!, target);
+      transportMocks.resolvePrinterDeviceIdentity.mockResolvedValue({ ok: true, agent: target });
+    }
+    const physicalPrint = sunmi ? nativeMocks.printSunmi : transportMocks.printBatchWithLocalAgent;
+    const heldStatus = deferred<{ print_summary: {
+      requested_job_found: boolean; requested_job_status: string; requested_job_total: number;
+      requested_job_success_total: number; requested_job_failed_total: number;
+    } }>();
+    const heldPrint = deferred<void>();
+    const normalRequest = request.getMockImplementation()!;
+    request.mockImplementation((verb: string, url: string, options?: { params?: { status_only?: boolean }; data?: { results: { status: string }[] } }) =>
+      options?.params?.status_only ? heldStatus.promise : normalRequest(verb, url, options));
+    physicalPrint.mockReturnValue(heldPrint.promise);
+    const service = await import("./print-jobs");
+    const execute = service[method];
+    let observerCompleted = false;
+    const observer = execute(observerInput);
+    void observer.then(() => { observerCompleted = true; });
+    await vi.advanceTimersByTimeAsync(0);
+    const owners: ReturnType<typeof execute>[] = [];
+    try {
+      // A queue event and repeated discovery polls arrive while the cashier's
+      // status request is still in flight in this same WebView.
+      for (let arrival = 0; arrival < 3; arrival += 1) {
+        owners.push(execute(fixture.input));
+        await vi.advanceTimersByTimeAsync(100);
+      }
+      expect(request.mock.calls.filter(([verb, , options]) => verb === "get" && !options?.params?.status_only)).toHaveLength(1);
+      expect(physicalPrint).toHaveBeenCalledOnce();
+      expect(fixture.acknowledgements()).toEqual([]);
+      expect(observerCompleted).toBe(false);
+
+      heldPrint.resolve();
+      await vi.advanceTimersByTimeAsync(0);
+      await expect(Promise.all(owners)).resolves.toEqual(Array.from({ length: 3 }, () => ({ successCount: 1, failedCount: 0, total: 1 })));
+      expect(fixture.acknowledgements()).toHaveLength(1);
+      expect(fixture.acknowledgements()[0][1]).toBe("/api/v1/printer/jobs/ack");
+      // Physical completion cannot manufacture a terminal Backend status for
+      // the requester, even when both actors live in the same application.
+      expect(observerCompleted).toBe(false);
+    } finally {
+      heldPrint.resolve();
+      heldStatus.resolve({ print_summary: {
+        requested_job_found: true, requested_job_status: "success", requested_job_total: 1,
+        requested_job_success_total: 1, requested_job_failed_total: 0,
+      } });
+      await vi.advanceTimersByTimeAsync(0);
+      await Promise.all([observer, ...owners]);
+    }
+    await expect(observer).resolves.toEqual({ successCount: 1, failedCount: 0, total: 1 });
+    expect(physicalPrint).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([
+    ["receipt", "executeInvoicePrintJobs"],
+    ["kitchen", "executeKitchenPrintJobs"],
+    ["report", "executeReportPrintJobs"],
+  ] as const)("keeps same-client %s observers waiting for the Backend result after an owner starts first", async (kind, method) => {
+    const jobUuid = `owner-first-observer-${kind}`;
+    const fixture = activeFixture(jobUuid);
+    const heldPrint = deferred<void>();
+    const heldAck = deferred<void>();
+    const normalRequest = request.getMockImplementation()!;
+    request.mockImplementation(async (verb: string, url: string, options?: { params?: { status_only?: boolean }; data?: { results: { status: string }[] } }) => {
+      if (verb === "post") await heldAck.promise;
+      return normalRequest(verb, url, options);
+    });
+    transportMocks.printBatchWithLocalAgent.mockReturnValue(heldPrint.promise);
+    const service = await import("./print-jobs");
+    const execute = service[method];
+    const owner = execute(fixture.input);
+    await vi.advanceTimersByTimeAsync(0);
+    let observerCompleted = false;
+    const observers = Array.from({ length: 3 }, () => execute(sharedInput(jobUuid)));
+    void observers[0].then(() => { observerCompleted = true; });
+    await vi.advanceTimersByTimeAsync(0);
+    try {
+      expect(request.mock.calls.filter(([verb, , options]) => verb === "get" && options?.params?.status_only)).toHaveLength(1);
+      expect(transportMocks.printBatchWithLocalAgent).toHaveBeenCalledOnce();
+      heldPrint.resolve();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(observerCompleted).toBe(false);
+      // A later owner discovery still joins the same delivery while its ACK
+      // is pending, rather than producing another copy of the paid receipt.
+      const duplicateOwner = execute(fixture.input);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(request.mock.calls.filter(([verb, , options]) => verb === "get" && !options?.params?.status_only)).toHaveLength(1);
+      expect(transportMocks.printBatchWithLocalAgent).toHaveBeenCalledOnce();
+      heldAck.resolve();
+      await vi.advanceTimersByTimeAsync(500);
+      await expect(owner).resolves.toEqual({ successCount: 1, failedCount: 0, total: 1 });
+      await expect(duplicateOwner).resolves.toEqual({ successCount: 1, failedCount: 0, total: 1 });
+      await expect(Promise.all(observers)).resolves.toEqual(Array.from({ length: 3 }, () => ({ successCount: 1, failedCount: 0, total: 1 })));
+      expect(fixture.acknowledgements()).toHaveLength(1);
+    } finally {
+      heldPrint.resolve();
+      heldAck.resolve();
+      await vi.advanceTimersByTimeAsync(10000);
+      await Promise.all([owner, ...observers]);
+    }
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("keeps the physical execution and its progress after the same-client observer times out", async () => {
+    const jobUuid = "self-owner-observer-timeout";
+    const fixture = activeFixture(jobUuid);
+    const heldPrint = deferred<void>();
+    transportMocks.printBatchWithLocalAgent.mockReturnValue(heldPrint.promise);
+    const service = await import("./print-jobs");
+    const observer = service.executeInvoicePrintJobs(sharedInput(jobUuid));
+    await vi.advanceTimersByTimeAsync(0);
+    const ownerProgress = vi.fn();
+    const owner = service.executeInvoicePrintJobs({ ...fixture.input, onProgress: ownerProgress });
+    await vi.advanceTimersByTimeAsync(10000);
+    await expect(observer).resolves.toMatchObject({ pending: true, failedCount: 0 });
+    const repeatedOwner = service.executeInvoicePrintJobs(fixture.input);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(transportMocks.printBatchWithLocalAgent).toHaveBeenCalledOnce();
+    heldPrint.resolve();
+    await expect(owner).resolves.toEqual({ successCount: 1, failedCount: 0, total: 1 });
+    await expect(repeatedOwner).resolves.toEqual({ successCount: 1, failedCount: 0, total: 1 });
+    expect(ownerProgress).toHaveBeenLastCalledWith(expect.objectContaining({ phase: "done", successCount: 1 }));
+    expect(fixture.acknowledgements()).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("keeps a new session's physical reservation and progress when an old observer finishes", async () => {
+    const jobUuid = "old-observer-new-session-owner";
+    const fixture = activeFixture(jobUuid);
+    const heldStatus = deferred<{ print_summary: {
+      requested_job_found: boolean; requested_job_status: string; requested_job_total: number;
+      requested_job_success_total: number; requested_job_failed_total: number;
+    } }>();
+    const heldPrint = deferred<void>();
+    const normalRequest = request.getMockImplementation()!;
+    request.mockImplementation((verb: string, url: string, options?: { params?: { status_only?: boolean }; data?: { results: { status: string }[] } }) =>
+      options?.params?.status_only ? heldStatus.promise : normalRequest(verb, url, options));
+    transportMocks.printBatchWithLocalAgent.mockReturnValue(heldPrint.promise);
+    const service = await import("./print-jobs");
+    const { resetSessionStores } = await import("@/stores/session-store-registry");
+    const oldObserver = service.executeInvoicePrintJobs(sharedInput(jobUuid));
+    await vi.advanceTimersByTimeAsync(0);
+    resetSessionStores();
+    const ownerProgress = vi.fn();
+    const owner = service.executeInvoicePrintJobs({ ...fixture.input, onProgress: ownerProgress });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(transportMocks.printBatchWithLocalAgent).toHaveBeenCalledOnce();
+    heldStatus.resolve({ print_summary: {
+      requested_job_found: true, requested_job_status: "success", requested_job_total: 1,
+      requested_job_success_total: 1, requested_job_failed_total: 0,
+    } });
+    await oldObserver;
+    // The old terminal status also emits progress; require fresh physical
+    // progress after cleanup rather than accepting that earlier notification.
+    ownerProgress.mockClear();
+    const repeatedOwner = service.executeInvoicePrintJobs(fixture.input);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(transportMocks.printBatchWithLocalAgent).toHaveBeenCalledOnce();
+    heldPrint.resolve();
+    await expect(owner).resolves.toEqual({ successCount: 1, failedCount: 0, total: 1 });
+    await expect(repeatedOwner).resolves.toEqual({ successCount: 1, failedCount: 0, total: 1 });
+    expect(ownerProgress).toHaveBeenLastCalledWith(expect.objectContaining({ phase: "done", successCount: 1 }));
+    expect(fixture.acknowledgements()).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
 
   it("does not send or ACK a Windows USB batch after logout while pending preparation is held", async () => {
     const fixture = activeFixture("session-held-pending");
