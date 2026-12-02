@@ -1588,7 +1588,7 @@
     "access": "Access",
     "assignmentHint": "Tick the submenus this store and role should be allowed to see.",
     "assignmentTitle": "Menu access",
-    "kitchenCancelActionHint": "Allows cancelling kitchen-sent order items before checkout at all Bankan Lao branches.",
+    "kitchenCancelActionHint": "Bankan cashiers and waiters can cancel kitchen orders at branch 2 only; branches 1 and 3 are blocked. Other roles follow this permission.",
     "cardTitle": "Employee access permissions",
     "clearAll": "Clear all",
     "collapseMenu": "Collapse {{title}}",

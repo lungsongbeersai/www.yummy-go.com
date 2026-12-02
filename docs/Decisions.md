@@ -1,5 +1,14 @@
 # Decisions
 
+## Bankan employee kitchen cancellations follow the branch policy
+
+- **Date:** 2026-12-02.
+- **Authorization:** The owner requested that employees cannot cancel kitchen-sent open orders in Bankan branches 1 and 3, while branch 2 permits cancellation, then authorized implementation after the role audit identified both waiters and cashiers.
+- **Decision:** For the existing Bankan store and its three verified branch UUIDs, cashier (4) and waiter (7) accounts have a branch override: deny in branches 1 and 3, allow in branch 2. Administrators, other roles, newly added branches and unrelated stores retain their existing permission behavior. No store-wide role grants or employee accounts are rewritten.
+- **Enforcement:** Backend checks the current active login and actual database branch/store, including queued kitchen-print history, before allowing cancellation. Branch 2 still respects a globally disabled kitchen-cancellation action. Paid-bill cancellation, served-item protection, inventory reversal, audit records and cancellation printing retain their existing boundaries. POS capability checks and permission help text mirror the scoped employee policy.
+- **Alternative rejected:** Enabling the shared store/role checkbox for waiters would also authorize branches 1 and 3; changing employee roles would grant unrelated capabilities.
+- **Native rollout:** The Flutter POS and queue have a separate permission gate and require an updated native build; a hosted Web/Backend deployment does not replace an installed Flutter binary.
+
 ## Installed iOS startup has independent native and frontend recovery
 
 - **Date:** 2026-11-29.

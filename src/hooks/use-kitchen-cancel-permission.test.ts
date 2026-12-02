@@ -26,12 +26,12 @@ const grant: SidebarPermissionMenuItem[] = [{
 describe("current kitchen cancellation permission", () => {
   beforeEach(() => {
     state.auth.user = {
-      uuid: "login-1", email: "staff@example.invalid", status: 7, profile: "",
+      uuid: "login-1", email: "staff@example.invalid", status: 3, profile: "",
       branch_uuid: "04da9368-68d3-4b1f-84e5-1e19e25c2964", branch_name: "Bankan Lao",
       branch_tel: "", branch_address: "", store_uuid: KITCHEN_CANCEL_RESTRICTED_STORE_UUID, store_name: "Bankan", store_logo: "",
       store_table_status: 1,
     };
-    state.sidebar = { items: grant, loading: false, requestKey: `${KITCHEN_CANCEL_RESTRICTED_STORE_UUID}:7:la` };
+    state.sidebar = { items: grant, loading: false, requestKey: `${KITCHEN_CANCEL_RESTRICTED_STORE_UUID}:3:la` };
   });
 
   it("uses the verified grant for the current store and role", () => {
@@ -48,7 +48,7 @@ describe("current kitchen cancellation permission", () => {
     expect(currentKitchenCancelPermission()).toBe(true);
   });
 
-  it.each(["store-2:7:la", `${KITCHEN_CANCEL_RESTRICTED_STORE_UUID}:3:la`, `${KITCHEN_CANCEL_RESTRICTED_STORE_UUID}:70:la`, ""])("denies a menu with a different scope: %s", (requestKey) => {
+  it.each(["store-2:3:la", `${KITCHEN_CANCEL_RESTRICTED_STORE_UUID}:7:la`, `${KITCHEN_CANCEL_RESTRICTED_STORE_UUID}:30:la`, ""])("denies a menu with a different scope: %s", (requestKey) => {
     state.sidebar.requestKey = requestKey;
     expect(currentKitchenCancelPermission()).toBe(false);
   });
@@ -70,7 +70,7 @@ describe("current kitchen cancellation permission", () => {
     expect(currentKitchenCancelPermission()).toBe(false);
   });
 
-  it("does not bypass the absent grant for phaeng's branch", () => {
+  it("does not bypass an administrator's absent grant in the main branch", () => {
     state.sidebar.items = [];
     expect(currentKitchenCancelPermission()).toBe(false);
   });
@@ -96,13 +96,29 @@ describe("current kitchen cancellation permission", () => {
   it("denies a reset or logged-out session even when old items remain", () => {
     state.sidebar.requestKey = "";
     expect(currentKitchenCancelPermission()).toBe(false);
-    state.sidebar.requestKey = `${KITCHEN_CANCEL_RESTRICTED_STORE_UUID}:7:la`;
+    state.sidebar.requestKey = `${KITCHEN_CANCEL_RESTRICTED_STORE_UUID}:3:la`;
     state.auth.user = null;
     expect(currentKitchenCancelPermission()).toBe(false);
   });
 
   it("does not reuse the previous role's grant after an account change", () => {
-    state.auth.user = { ...state.auth.user!, uuid: "login-2", status: 4 };
+    state.auth.user = { ...state.auth.user!, uuid: "login-2", status: 2 };
+    expect(currentKitchenCancelPermission()).toBe(false);
+  });
+
+  it.each([4, 7])("applies the current branch policy for employee role %s", (status) => {
+    state.sidebar.requestKey = `${KITCHEN_CANCEL_RESTRICTED_STORE_UUID}:${status}:la`;
+    for (const branch_uuid of ["04da9368-68d3-4b1f-84e5-1e19e25c2964", "789ca90c-ab26-46f5-a190-c42141eec0af"]) {
+      state.auth.user = { ...state.auth.user!, status, branch_uuid };
+      expect(currentKitchenCancelPermission()).toBe(false);
+    }
+    state.auth.user = { ...state.auth.user!, status, branch_uuid: "c875d6b4-7db0-4413-9a14-fc0e98989c76" };
+    state.sidebar.items = [];
+    expect(currentKitchenCancelPermission()).toBe(true);
+    state.sidebar.loading = true;
+    expect(currentKitchenCancelPermission()).toBe(true);
+    state.auth.user = { ...state.auth.user!, branch_uuid: "04da9368-68d3-4b1f-84e5-1e19e25c2964" };
+    state.sidebar.items = grant;
     expect(currentKitchenCancelPermission()).toBe(false);
   });
 });
