@@ -825,7 +825,7 @@ describe("printer store", () => {
     deletePrinterMock.mockResolvedValue({});
 
     await usePrinterStore.getState().toggleActive("printer-1");
-    expect(togglePrinterActiveMock).toHaveBeenCalledWith("printer-1", "INCLUDE");
+    expect(togglePrinterActiveMock).toHaveBeenCalledWith("printer-1", "INCLUDE", false);
 
     await usePrinterStore.getState().remove("printer-1");
     expect(deletePrinterMock).toHaveBeenCalledWith("printer-1", "INCLUDE");

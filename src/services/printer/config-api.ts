@@ -280,10 +280,11 @@ export async function migrateMobilePrinterDevice(
   return result.data;
 }
 
-export const togglePrinterActive = (print_config_uuid: string, device_code?: string) =>
+export const togglePrinterActive = (print_config_uuid: string, device_code?: string, is_active?: boolean) =>
   apiRequest("post", "/api/v1/printer/set-active", {
     data: {
       print_config_uuid,
+      ...(typeof is_active === "boolean" ? { is_active } : {}),
       ...(textValue(device_code) ? { device_code: textValue(device_code) } : {})
     }
   });

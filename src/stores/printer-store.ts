@@ -730,11 +730,13 @@ export const usePrinterStore = create<PrinterState>((set, get) => ({
     const isCurrentSession = createSessionGuard();
     set({ saving: true, error: null });
     try {
-      await togglePrinterActive(printConfigUuid, textValue(get().agent?.device_code));
+      const target = get().printers.find((printer) => printer.print_config_uuid === printConfigUuid);
+      const nextActive = !target?.is_active;
+      await togglePrinterActive(printConfigUuid, textValue(get().agent?.device_code), nextActive);
       if (isCurrentSession()) {
         set((state) => ({
           printers: state.printers.map((printer) =>
-            printer.print_config_uuid === printConfigUuid ? { ...printer, is_active: !printer.is_active } : printer
+            printer.print_config_uuid === printConfigUuid ? { ...printer, is_active: nextActive } : printer
           ),
           saving: false
         }));
