@@ -108,12 +108,16 @@ export interface CashflowEntriesSummary {
   income: number;
   expense: number;
   balance: number;
+  income_count?: number;
+  expense_count?: number;
 }
 
 export interface CashflowEntriesResponse extends ApiListResponse<CashflowEntry> {
   pagination: CashflowPagination;
   /** Totals of every entry matching the filters (not just this page), in LAK. */
   summary?: CashflowEntriesSummary | null;
+  /** Net per day (LAK) of every matching entry. */
+  daily?: Array<{ date: string; net: number }>;
 }
 
 export interface CashflowReportSummary {
@@ -222,8 +226,11 @@ export async function getCashflowEntries(params: FetchCashflowEntriesParams): Pr
   }
   const raw = (response as { summary?: Partial<CashflowEntriesSummary> }).summary;
   const summary = raw ? { income: money(raw.income, "income"), expense: money(raw.expense, "expense"),
-    balance: money(raw.balance, "balance") } : null;
-  return { ...response, data: response.data.map(normalizeEntry), pagination, summary,
+    balance: money(raw.balance, "balance"),
+    ...(raw.income_count === undefined ? {} : { income_count: money(raw.income_count, "income_count") }),
+    ...(raw.expense_count === undefined ? {} : { expense_count: money(raw.expense_count, "expense_count") }) } : null;
+  const daily = (response.daily ?? []).map((row) => ({ date: row.date, net: money(row.net, "day net") }));
+  return { ...response, daily, data: response.data.map(normalizeEntry), pagination, summary,
     total: pagination.total, totalPages: pagination.totalPages, page: pagination.page };
 }
 

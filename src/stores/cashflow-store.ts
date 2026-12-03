@@ -14,6 +14,7 @@ interface CashflowState {
   reportBranchUuid: string;
   categories: CashflowCategory[];
   entries: CashflowEntry[];
+  daily: Array<{ date: string; net: number }>;
   funds: CashflowFund[];
   fundsBranchUuid: string;
   fundsError: string | null;
@@ -43,7 +44,7 @@ interface CashflowState {
 
 const initial = { branchUuid: "", categoriesBranchUuid: "", entriesBranchUuid: "", reportBranchUuid: "",
   funds: [] as CashflowFund[], fundsBranchUuid: "", fundsError: null as string | null,
-  categories: [] as CashflowCategory[], entries: [] as CashflowEntry[],
+  categories: [] as CashflowCategory[], daily: [] as Array<{ date: string; net: number }>, entries: [] as CashflowEntry[],
   report: null as CashflowReport | null, reportParams: null as FetchCashflowReportParams | null,
   categoriesLoading: false, entriesLoading: false, reportLoading: false,
   saving: false, error: null as string | null, categoriesError: null as string | null,
@@ -113,11 +114,11 @@ export const useCashflowStore = create<CashflowState>((set, get) => {
       set({ entriesBranchUuid: cashflow.cashflowBranchUuid(params), entriesLoading: true, entriesError: null, error: null });
       try {
         const result = await cashflow.getCashflowEntries(params);
-        if (current() && request === entriesRequest) set({ entries: result.data, total: result.pagination.total,
+        if (current() && request === entriesRequest) set({ entries: result.data, daily: result.daily ?? [], total: result.pagination.total,
           totalPages: result.pagination.totalPages, summary: result.summary ?? null, entriesLoading: false });
         return result.data;
       } catch (error) {
-        if (current() && request === entriesRequest) set({ entries: [], total: 0, totalPages: 1, summary: null,
+        if (current() && request === entriesRequest) set({ entries: [], daily: [], total: 0, totalPages: 1, summary: null,
           entriesLoading: false, entriesError: errorMessage(error), error: errorMessage(error) });
         throw error;
       }

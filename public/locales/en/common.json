@@ -1,5 +1,26 @@
 {
   "cashflow": {
+    "change": "Change",
+    "weekdays": {
+      "0": "Sunday",
+      "1": "Monday",
+      "2": "Tuesday",
+      "3": "Wednesday",
+      "4": "Thursday",
+      "5": "Friday",
+      "6": "Saturday"
+    },
+    "form": {
+      "title": "Add entry",
+      "amountPlaceholder": "Enter amount",
+      "incomeFor": "Received for?",
+      "expenseFor": "Paid for?",
+      "selectCategory": "Select a category",
+      "detail": "Details",
+      "detailPlaceholder": "e.g. this month's electricity",
+      "saveIncome": "Save income",
+      "saveExpense": "Save expense"
+    },
     "addDefaultCategories": "Add starter categories ({{count}})",
     "fund": {
       "title": "Category accounts",
