@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { CirclePlus, Info, RefreshCw, Shapes, SlidersHorizontal } from "lucide-react";
+import { CalendarDays, ChevronLeft, CirclePlus, Shapes, SlidersHorizontal, Wallet, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AppPagination } from "@/components/common/app-pagination";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -24,12 +24,11 @@ import { useCashflowStore } from "@/stores/cashflow-store";
 import { createSessionGuard } from "@/stores/session-store-registry";
 import { useToastStore } from "@/stores/toast-store";
 import type { CashflowBranchControls } from "./cashflow-categories-page";
-import { CashflowCategoryBadges } from "./cashflow-category-badges";
 import { CashflowEntryDialog } from "./cashflow-entry-dialog";
 import { CashflowEntryRows } from "./cashflow-entry-rows";
 import { CashflowFundList } from "./cashflow-fund-list";
 import { formatCashflowAmount, validCashflowDateRange } from "./cashflow-ui-utils";
-import { CashflowAccessDenied, CashflowSelectField, CashflowWorkspace } from "./cashflow-workspace";
+import { CashflowAccessDenied, CashflowSelectField } from "./cashflow-workspace";
 
 interface EntryFilters {
   dateFrom: string;
@@ -170,77 +169,83 @@ function EntriesList({ branchUuid, branchLabel, branchOptions, branchLoading, br
     setDialogOpen(true);
   }
 
-  return <CashflowWorkspace compact active="entries" title={t("cashflow.entriesTitle")} description="" branchLabel={branchLabel} branchUuid={branchUuid}
-    actions={<>
-      <Button id="cashflow-add-income" type="button" className="min-h-11" variant="outline"
-        aria-label={t("cashflow.addIncome")} disabled={!branchUuid || saving} onClick={() => openCreate("income")}>
-        <CirclePlus className="size-4" aria-hidden />{t("cashflow.addIncome")}
-      </Button>
-      <Button id="cashflow-add-expense" type="button" className="min-h-11"
-        aria-label={t("cashflow.addExpense")} disabled={!branchUuid || saving} onClick={() => openCreate("expense")}>
-        <CirclePlus className="size-4" aria-hidden />{t("cashflow.addExpense")}
-      </Button>
-    </>}>
-    {branchError || error || entriesError || categoriesError || fundsError ? <Alert variant="destructive"><AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-      <span>{branchError || error || entriesError || categoriesError || fundsError}</span><Button type="button" variant="outline" size="sm" disabled={loading || !branchUuid} onClick={() => void refresh()}>{t("actions.tryAgain")}</Button>
-    </AlertDescription></Alert> : null}
+  const loadingList = loading || entriesBranchUuid !== branchUuid;
+  const money = (value: number | undefined) => loadingList ? "…" : formatCashflowAmount(value ?? 0, "LAK");
+  const failureText = branchError || error || entriesError || categoriesError || fundsError;
+  const selectedCategory = visibleCategories.find((row) => row.category_uuid === filters.categoryUuid);
 
-    <div className="flex gap-1 self-start rounded-lg bg-muted p-1" role="group" aria-label={t("cashflow.fund.title")}>
-      {(["entries", "funds"] as const).map((key) => <Button key={key} type="button" className="min-h-11" variant={view === key ? "default" : "ghost"}
-        aria-pressed={view === key} onClick={() => { setView(key); setAccount(null); setPage(1); }}>{t(key === "entries" ? "cashflow.nav.entries" : "cashflow.fund.title")}</Button>)}
+  return <div data-testid="cashflow-workspace" className="font-lao flex h-full min-h-0 w-full min-w-0 flex-col">
+    <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 p-3 sm:p-4">
+        <header className="flex items-center gap-2">
+          <h1 className="min-w-0 flex-1 truncate text-xl font-bold">{account ? account.name : t("nav.cashflow_entries")}</h1>
+          <Button type="button" variant={view === "funds" ? "default" : "outline"} size="icon" className="min-h-11 min-w-11"
+            aria-label={t("cashflow.fund.title")} title={t("cashflow.fund.title")} aria-pressed={view === "funds"}
+            onClick={() => { setView(view === "funds" ? "entries" : "funds"); setAccount(null); setPage(1); }}><Wallet className="size-4" aria-hidden /></Button>
+          <Button asChild variant="outline" size="icon" className="min-h-11 min-w-11">
+            <Link href={internalRoute("/finance/categories")} aria-label={t("cashflow.manageCategories")} title={t("cashflow.manageCategories")}
+              onClick={() => setSelectedBranch(branchUuid)}><Shapes className="size-4" aria-hidden /></Link>
+          </Button>
+          <Button type="button" variant="outline" size="icon" className="min-h-11 min-w-11" aria-label={t("report.filters.openFilters")}
+            onClick={() => { setDateDraft({ from: filters.dateFrom, to: filters.dateTo }); setFilterOpen(true); }}><SlidersHorizontal className="size-4" aria-hidden /></Button>
+        </header>
+
+        {failureText ? <Alert variant="destructive"><AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+          <span>{failureText}</span><Button type="button" variant="outline" size="sm" disabled={loading || !branchUuid} onClick={() => void refresh()}>{t("actions.tryAgain")}</Button>
+        </AlertDescription></Alert> : null}
+
+        {view === "funds" && !account ? <CashflowFundList funds={visibleFunds} onSelect={(fund) => { setPage(1); setAccount(fund); }} /> : <>
+          {account ? <Button type="button" variant="outline" className="min-h-11 self-start" onClick={() => { setPage(1); setAccount(null); }}>
+            <ChevronLeft className="size-4" aria-hidden />{t("cashflow.fund.title")}</Button>
+          : <Button type="button" variant="outline" className="min-h-11 justify-between" onClick={() => { setDateDraft({ from: filters.dateFrom, to: filters.dateTo }); setFilterOpen(true); }}>
+            <span className="flex min-w-0 items-center gap-2"><CalendarDays className="size-4 shrink-0" aria-hidden /><span className="truncate">{formatReportDateRange(filters.dateFrom, filters.dateTo)}</span></span>
+            <span className="truncate text-muted-foreground">{branchLabel}</span>
+          </Button>}
+
+          <section className="rounded-2xl bg-primary p-5 text-primary-foreground" aria-label={t("cashflow.summaryBalance")}>
+            <p className="text-sm">{t("cashflow.summaryBalance")}</p>
+            <p className="truncate text-3xl font-extrabold tabular-nums">{account
+              ? formatCashflowAmount(visibleFunds.find((row) => row.category_uuid === account.category_uuid)?.balance ?? 0, "LAK")
+              : money(summary?.balance)}</p>
+            <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-primary-foreground/25 pt-3">
+              {([["summaryIncome", summary?.income], ["summaryExpense", summary?.expense]] as const).map(([key, value]) =>
+                <div key={key} className="min-w-0"><dt className="truncate text-xs">{t(`cashflow.${key}`)}</dt><dd className="truncate text-lg font-bold tabular-nums">{money(value)}</dd></div>)}
+            </dl>
+          </section>
+
+          {!account ? <>
+            <div className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-card p-1" role="group" aria-label={t("cashflow.directionLabel")}>
+              {(["all", "income", "expense"] as const).map((direction) => <Button key={direction} type="button" className="min-h-11"
+                aria-pressed={filters.direction === direction} disabled={saving} variant={filters.direction === direction ? "default" : "ghost"}
+                onClick={() => { setPage(1); setFilters((current) => ({ ...current, direction, categoryUuid: "all" })); }}>
+                {direction === "all" ? t("common.all") : t(`cashflow.directions.${direction}`)}
+              </Button>)}
+            </div>
+            {selectedCategory ? <Button type="button" variant="secondary" size="sm" className="min-h-11 self-start" onClick={() => selectCategory("all")}>
+              {selectedCategory.name}<X className="size-4" aria-hidden /></Button> : null}
+          </> : null}
+
+          {loadingList ? <div className="flex flex-col gap-2" role="status" aria-label={t("common.loading")}>
+            {[0, 1, 2].map((key) => <Skeleton key={key} className="h-16 w-full rounded-xl" />)}
+          </div> : visibleEntries.length ? <section className="flex min-w-0 flex-col gap-4" aria-label={t("cashflow.entriesTitle")}>
+            <CashflowEntryRows entries={visibleEntries} saving={saving}
+              onEdit={(entry) => { setEditing(entry); setDialogOpen(true); }} onDelete={setDeleteTarget} />
+            <AppPagination page={page} totalPages={totalPages} onPageChange={setPage}
+              disabled={loading || saving} rangeLabel={t("cashflow.recordCount", { count: total })} />
+          </section> : <EmptyState title={t("cashflow.noEntries")} description={t("cashflow.noEntriesHint")} />}
+          <p className="text-xs text-muted-foreground">{t("cashflow.salesAutomaticHint")}</p>
+        </>}
+      </div>
     </div>
 
-    <div className="flex items-start gap-2 rounded-lg bg-info/10 px-3 py-2 text-xs text-muted-foreground sm:text-sm"><Info className="mt-0.5 size-4 shrink-0 text-info" aria-hidden /><p>{t("cashflow.salesAutomaticHint")}</p></div>
-
-    {view === "funds" && !account ? <CashflowFundList funds={visibleFunds} onSelect={(fund) => { setPage(1); setAccount(fund); }} /> : <>
-    {account ? <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-4">
-      <div><p className="font-semibold">{account.name}</p><p className="text-sm text-muted-foreground">{t("cashflow.summaryBalance")}: {formatCashflowAmount(visibleFunds.find((row) => row.category_uuid === account.category_uuid)?.balance ?? 0, "LAK")}</p></div>
-      <Button type="button" variant="outline" className="min-h-11" onClick={() => { setPage(1); setAccount(null); }}>{t("actions.close")}</Button>
-    </div> : null}
-    {!account ?     <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-3 sm:p-4" aria-label={t("report.filters.currentFilters")}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <Button type="button" variant="outline" className="min-h-11 min-w-0" aria-label={t("report.filters.openFilters")}
-            onClick={() => { setDateDraft({ from: filters.dateFrom, to: filters.dateTo }); setFilterOpen(true); }}>
-            <SlidersHorizontal className="size-4 shrink-0" aria-hidden /><span className="truncate">{formatReportDateRange(filters.dateFrom, filters.dateTo)}</span>
-          </Button>
-          <Button type="button" variant="outline" size="icon" className="min-h-11 min-w-11" disabled={loading || !branchUuid}
-            onClick={() => void refresh()} aria-label={t("cashflow.refresh")}><RefreshCw aria-hidden className={loading ? "size-4 animate-spin" : "size-4"} /></Button>
-        </div>
-        <div className="flex rounded-lg bg-muted p-1" role="group" aria-label={t("cashflow.directionLabel")}>
-          {(["all", "income", "expense"] as const).map((direction) => <Button key={direction} type="button" size="sm"
-            className="min-h-10 px-3" aria-pressed={filters.direction === direction} disabled={saving}
-            variant={filters.direction === direction ? "default" : "ghost"}
-            onClick={() => { setPage(1); setFilters((current) => ({ ...current, direction, categoryUuid: "all" })); }}>
-            {direction === "all" ? t("common.all") : t(`cashflow.directions.${direction}`)}
-          </Button>)}
-        </div>
+    <div className="shrink-0 border-t border-border bg-card p-3">
+      <div className="mx-auto grid w-full max-w-3xl grid-cols-2 gap-2">
+        <Button id="cashflow-add-income" type="button" className="min-h-12 bg-success text-base font-bold text-success-foreground hover:bg-success/90"
+          disabled={!branchUuid || saving} onClick={() => openCreate("income")}><CirclePlus className="size-5" aria-hidden />{t("cashflow.addIncome")}</Button>
+        <Button id="cashflow-add-expense" type="button" variant="outline" className="min-h-12 border-destructive/40 bg-destructive/10 text-base font-bold text-destructive-text"
+          disabled={!branchUuid || saving} onClick={() => openCreate("expense")}><CirclePlus className="size-5" aria-hidden />{t("cashflow.addExpense")}</Button>
       </div>
-      <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
-        <span className="text-sm font-medium">{t("cashflow.fields.category")}</span>
-        <Button asChild type="button" variant="ghost" size="sm" className="min-h-11 text-muted-foreground"><Link href={internalRoute("/finance/categories")} onClick={() => setSelectedBranch(branchUuid)}><Shapes className="size-4" aria-hidden />{t("cashflow.manageCategories")}</Link></Button>
-      </div>
-      <CashflowCategoryBadges categories={visibleCategories} direction={filters.direction}
-        selectedUuid={filters.categoryUuid} onSelect={selectCategory} disabled={saving || !branchUuid} loading={categoriesLoading} allowAll />
-      <dl className="grid grid-cols-3 gap-2 border-t border-border pt-3" aria-label={t("cashflow.summaryBalance")}>
-        {([["income", summary?.income, "text-success"], ["expense", summary?.expense, "text-destructive"],
-          ["balance", summary?.balance, (summary?.balance ?? 0) < 0 ? "text-destructive" : "text-foreground"]] as const).map(([key, value, tone]) =>
-          <div key={key} className="flex min-w-0 flex-col gap-0.5 rounded-lg bg-muted/50 px-3 py-2">
-            <dt className="truncate text-xs text-muted-foreground">{t(`cashflow.summary${key[0].toUpperCase()}${key.slice(1)}`)}</dt>
-            <dd className={`truncate text-base font-bold tabular-nums sm:text-lg ${tone}`}>{loading || entriesBranchUuid !== branchUuid ? "…" : formatCashflowAmount(value ?? 0, "LAK")}</dd>
-          </div>)}
-      </dl>
-    </section> : null}
-
-    {loading || entriesBranchUuid !== branchUuid ? <div className="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3" role="status" aria-label={t("common.loading")}>
-      {[0, 1, 2].map((key) => <Skeleton key={key} className="h-80 w-full rounded-lg" />)}
-    </div> : visibleEntries.length ? <section className="flex min-w-0 flex-col gap-4" aria-label={t("cashflow.entriesTitle")}>
-      <CashflowEntryRows entries={visibleEntries} saving={saving}
-        onEdit={(entry) => { setEditing(entry); setDialogOpen(true); }} onDelete={setDeleteTarget} />
-      <AppPagination page={page} totalPages={totalPages} onPageChange={setPage}
-        disabled={loading || saving} rangeLabel={t("cashflow.recordCount", { count: total })} />
-    </section> : <EmptyState title={t("cashflow.noEntries")} description={t("cashflow.noEntriesHint")} />}
-    </>}
+    </div>
 
     <CashflowEntryDialog key={`${editing?.entry_uuid ?? "new"}:${newDirection}:${dialogOpen}`} branchUuid={branchUuid} branchLabel={branchLabel}
       open={dialogOpen} saving={saving} editing={editing} initialDirection={newDirection} categories={visibleCategories} funds={visibleFunds} initialFundUuid={account?.category_uuid}
@@ -255,11 +260,14 @@ function EntriesList({ branchUuid, branchLabel, branchOptions, branchLoading, br
           disabled={branchLoading || saving} onValueChange={onBranchChange} /></div> : null}
         <ReportDateRangeFields idPrefix="cashflow-entry-filter" dateFrom={dateDraft.from} dateTo={dateDraft.to}
           onDateFromChange={(from) => setDateDraft((current) => ({ ...current, from }))} onDateToChange={(to) => setDateDraft((current) => ({ ...current, to }))} />
+        <div className="sm:col-span-2"><CashflowSelectField id="cashflow-entry-category" label={t("cashflow.fields.category")} value={filters.categoryUuid}
+          options={[{ value: "all", label: t("common.all") }, ...visibleCategories.map((row) => ({ value: row.category_uuid, label: row.name }))]}
+          onValueChange={selectCategory} /></div>
       </div>
       {!validDates ? <p className="text-sm text-destructive">{t("cashflow.invalidDateRange")}</p> : null}
       <DialogFooter><Button type="button" variant="outline" onClick={() => setFilterOpen(false)}>{t("actions.close")}</Button>
         <Button type="button" disabled={!validDates || !branchUuid} onClick={() => { setPage(1); setFilters((current) => ({ ...current, dateFrom: dateDraft.from, dateTo: dateDraft.to })); setFilterOpen(false); }}>{t("cashflow.applyFilters")}</Button>
       </DialogFooter>
     </DialogContent></Dialog>
-  </CashflowWorkspace>;
+  </div>;
 }

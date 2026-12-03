@@ -1,5 +1,6 @@
 "use client";
 
+import { arrangeCashflowMenu } from "@/components/layout/cashflow-menu";
 import { useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useTranslation } from "react-i18next";
@@ -53,7 +54,7 @@ export function useAppShellData() {
 
   const storeUuid = authStoreUuid(user);
 
-  const menuItems = rawMenuItems;
+  const menuItems = useMemo(() => arrangeCashflowMenu(rawMenuItems), [rawMenuItems]);
 
   const menuLoading = sidebarPending && menuItems.length === 0;
   const menuError = sidebarKeyMatches ? sidebarError : null;

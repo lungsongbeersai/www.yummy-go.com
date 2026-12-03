@@ -784,7 +784,8 @@
   },
   "nav": {
     "cashflow": "Income and expenses",
-    "cashflow_entries": "Income and expense entries",
+    "cashflow_entries": "Record income & expense",
+    "cashflow_report": "Report",
     "cashflow_categories": "Income and expense categories",
     "income_expense_report": "Income and expense report",
     "add_printer": "Add printer",
