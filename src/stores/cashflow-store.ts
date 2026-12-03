@@ -2,7 +2,7 @@
 
 import { create } from "zustand";
 import * as cashflow from "@/services/cashflow";
-import type { CashflowCategory, CashflowEntriesSummary, CashflowEntry, CashflowReport, FetchCashflowCategoriesParams,
+import type { CashflowCategory, CashflowFund, CashflowEntriesSummary, CashflowEntry, CashflowReport, FetchCashflowCategoriesParams,
   FetchCashflowEntriesParams, FetchCashflowReportParams, SaveCashflowCategoryInput, SaveCashflowEntryInput } from "@/services/cashflow";
 import { createSessionGuard, registerSessionStoreReset } from "@/stores/session-store-registry";
 import { errorMessage } from "@/stores/store-utils";
@@ -14,6 +14,10 @@ interface CashflowState {
   reportBranchUuid: string;
   categories: CashflowCategory[];
   entries: CashflowEntry[];
+  funds: CashflowFund[];
+  fundsBranchUuid: string;
+  fundsError: string | null;
+  loadFunds: (branchUuid: string) => Promise<void>;
   report: CashflowReport | null;
   reportParams: FetchCashflowReportParams | null;
   categoriesLoading: boolean;
@@ -38,6 +42,7 @@ interface CashflowState {
 }
 
 const initial = { branchUuid: "", categoriesBranchUuid: "", entriesBranchUuid: "", reportBranchUuid: "",
+  funds: [] as CashflowFund[], fundsBranchUuid: "", fundsError: null as string | null,
   categories: [] as CashflowCategory[], entries: [] as CashflowEntry[],
   report: null as CashflowReport | null, reportParams: null as FetchCashflowReportParams | null,
   categoriesLoading: false, entriesLoading: false, reportLoading: false,
@@ -49,6 +54,7 @@ let generation = 0;
 let categoryRequest = 0;
 let entriesRequest = 0;
 let reportRequest = 0;
+let fundsRequest = 0;
 let pendingMutations = 0;
 
 export const useCashflowStore = create<CashflowState>((set, get) => {
@@ -114,6 +120,17 @@ export const useCashflowStore = create<CashflowState>((set, get) => {
         if (current() && request === entriesRequest) set({ entries: [], total: 0, totalPages: 1, summary: null,
           entriesLoading: false, entriesError: errorMessage(error), error: errorMessage(error) });
         throw error;
+      }
+    },
+    loadFunds: async (branchUuid) => {
+      const current = scope(branchUuid);
+      const request = ++fundsRequest;
+      set({ fundsError: null });
+      try {
+        const funds = await cashflow.getCashflowFunds(branchUuid);
+        if (current() && request === fundsRequest) set({ funds, fundsBranchUuid: branchUuid });
+      } catch (error) {
+        if (current() && request === fundsRequest) set({ funds: [], fundsBranchUuid: "", fundsError: errorMessage(error) });
       }
     },
     saveEntry: (input) => mutate(cashflow.cashflowBranchUuid(input), () => cashflow.saveCashflowEntry(input)),

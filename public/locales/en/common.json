@@ -1,5 +1,17 @@
 {
   "cashflow": {
+    "addDefaultCategories": "Add starter categories ({{count}})",
+    "fund": {
+      "title": "Category accounts",
+      "payFrom": "Pay from which account?",
+      "general": "General money",
+      "insufficient": "Not enough money in this account",
+      "insufficientHint": "The account balance will go negative. Save anyway?",
+      "paidFrom": "Paid from {{name}}",
+      "total": "Total balance of all accounts",
+      "empty": "No accounts yet",
+      "emptyHint": "Record income under a category to open its account"
+    },
     "quickTitle": "Quick entry",
     "quickHint": "Pick income or expense, enter the amount, then save.",
     "quickNotePlaceholder": "Details, e.g. vegetables, water bill, electricity",

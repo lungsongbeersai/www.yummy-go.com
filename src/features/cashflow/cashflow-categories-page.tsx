@@ -52,6 +52,10 @@ function CategoryDirectionBadge({ direction }: { direction: CashflowCategoryDire
   </Badge>;
 }
 
+// Restaurant starter accounts. Saved as ordinary categories, so a shop can rename or archive them.
+const DEFAULT_CATEGORY_NAMES = ["ວັດຖຸດິບອາຫານ", "ເຄື່ອງດື່ມ", "ເງິນເດືອນ", "ຄ່າເຊົ່າ", "ຄ່ານ້ຳ / ຄ່າໄຟ",
+  "ແກັສ / ເຊື້ອໄຟ", "ອຸປະກອນ / ຂອງໃຊ້", "ຄ່າສ້ອມແປງ", "ອື່ນໆ"];
+
 export function CashflowCategoriesPage() {
   const user = useAuthStore((state) => state.user);
   if (!canManageCashflow(user?.status)) return <CashflowAccessDenied />;
@@ -121,6 +125,23 @@ function CategoryList({ branchUuid, branchLabel, branchOptions, branchLoading, b
     }
   }
 
+  const missingDefaults = DEFAULT_CATEGORY_NAMES.filter((name) => !categories.some((row) => row.name.trim() === name));
+
+  async function addDefaults() {
+    const isSession = createSessionGuard();
+    try {
+      for (const name of missingDefaults) {
+        if (!mounted.current || !isSession()) return;
+        await save({ branch_uuid_fk: branchUuid, name, direction: "both", is_active: true });
+      }
+      if (mounted.current && isSession()) showToast({ title: t("cashflow.categorySaved"), tone: "success" });
+    } catch (failure: unknown) {
+      if (mounted.current && isSession()) showToast({ title: t("settings.saveFailed"),
+        description: failure instanceof Error ? failure.message : t("toasts.pleaseTryAgain"), tone: "error" });
+    }
+    if (mounted.current && isSession()) await load({ branch_uuid_fk: branchUuid, include_inactive: true }).catch(() => undefined);
+  }
+
   async function handleArchive() {
     if (!archiveTarget || saving) return;
     const isSession = createSessionGuard();
@@ -145,8 +166,12 @@ function CategoryList({ branchUuid, branchLabel, branchOptions, branchLoading, b
 
   return <CashflowWorkspace compact active="categories" title={t("cashflow.categoriesTitle")}
     description={t("cashflow.categoriesHint")} branchLabel={branchLabel} branchUuid={branchUuid}
-    actions={<Button className="min-h-11" disabled={!branchUuid || saving || pending} onClick={() => { setEditing(null); setDialogOpen(true); }}>
-      <Plus aria-hidden />{t("cashflow.addCategory")}</Button>}>
+    actions={<>
+      {!pending && !error && missingDefaults.length ? <Button type="button" variant="outline" className="min-h-11" disabled={!branchUuid || saving}
+        onClick={() => void addDefaults()}>{t("cashflow.addDefaultCategories", { count: missingDefaults.length })}</Button> : null}
+      <Button className="min-h-11" disabled={!branchUuid || saving || pending} onClick={() => { setEditing(null); setDialogOpen(true); }}>
+        <Plus aria-hidden />{t("cashflow.addCategory")}</Button>
+    </>}>
     {branchError || error ? <Alert variant="destructive"><AlertDescription className="flex flex-wrap items-center justify-between gap-2">
       <span>{branchError || error}</span><Button variant="outline" size="sm" disabled={loading || !branchUuid}
         onClick={() => void load({ branch_uuid_fk: branchUuid, include_inactive: true }).catch(() => undefined)}><RefreshCw aria-hidden />{t("actions.tryAgain")}</Button>

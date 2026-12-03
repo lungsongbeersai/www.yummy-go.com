@@ -16,9 +16,11 @@ interface CompactCashflowEntryInput {
   date: string;
   amount: number;
   note: string;
+  /** Expense only; "" means general money. */
+  fundUuid?: string;
 }
 
-export function compactCashflowEntryInput({ branchUuid, entryUuid, editing, category, generalLabel = "General", direction, date, amount, note }: CompactCashflowEntryInput): SaveCashflowEntryInput {
+export function compactCashflowEntryInput({ branchUuid, entryUuid, editing, category, generalLabel = "General", direction, date, amount, note, fundUuid }: CompactCashflowEntryInput): SaveCashflowEntryInput {
   const trimmedNote = note.trim();
   const unchangedLegacyNote = editing && trimmedNote && trimmedNote === cashflowEntryNote(editing).trim();
   return {
@@ -29,6 +31,7 @@ export function compactCashflowEntryInput({ branchUuid, entryUuid, editing, cate
     direction,
     ...(category ? { category_uuid_fk: category.category_uuid } : {}),
     amount,
+    ...(fundUuid !== undefined ? { fund_uuid_fk: direction === "expense" && fundUuid ? fundUuid : null } : {}),
     note: trimmedNote,
     description: unchangedLegacyNote ? editing.description : trimmedNote.slice(0, 500) || category?.name || generalLabel,
     currency: editing?.currency ?? "LAK",

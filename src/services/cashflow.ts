@@ -42,6 +42,8 @@ export interface CashflowEntry extends ApiEntity {
   branch_uuid: string;
   category_uuid_fk: string;
   category_name: string;
+  fund_uuid_fk?: string | null;
+  fund_name?: string | null;
   entry_date: string;
   direction: CashflowDirection;
   expense_group: CashflowExpenseGroup | null;
@@ -63,6 +65,8 @@ export interface SaveCashflowEntryInput extends ApiEntity, CashflowBranchScope {
   version?: number;
   /** Omit to file a quick entry under the branch's automatic general category. */
   category_uuid_fk?: string;
+  /** Expense only: the category account that pays. null means general money. */
+  fund_uuid_fk?: string | null;
   entry_date: string;
   direction: CashflowDirection;
   expense_group?: CashflowExpenseGroup | null;
@@ -81,6 +85,16 @@ export interface FetchCashflowEntriesParams extends FetchParams, CashflowBranchS
   expense_group?: CashflowExpenseGroup | "all";
   category_uuid_fk?: string;
   payment_method?: CashflowPaymentMethod | "all";
+  /** One account's statement: its income and the expenses paid from it. */
+  fund_uuid?: string;
+}
+
+export interface CashflowFund {
+  category_uuid: string;
+  name: string;
+  income: number;
+  spent: number;
+  balance: number;
 }
 
 export interface CashflowPagination {
@@ -213,12 +227,22 @@ export async function getCashflowEntries(params: FetchCashflowEntriesParams): Pr
     total: pagination.total, totalPages: pagination.totalPages, page: pagination.page };
 }
 
+export async function getCashflowFunds(branchUuid: string): Promise<CashflowFund[]> {
+  const response = await apiRequest<ApiDataResponse<CashflowFund[]>>("get", "/api/v1/cashflow/funds", {
+    params: { branch_uuid: requiredText(branchUuid, "branch_uuid") },
+  });
+  if (!Array.isArray(response.data)) throw new ServiceError("Invalid cashflow funds response", 502);
+  return response.data.map((row) => ({ ...row, income: money(row.income, "fund income"),
+    spent: money(row.spent, "fund spent"), balance: money(row.balance, "fund balance") }));
+}
+
 export async function saveCashflowEntry(input: SaveCashflowEntryInput) {
   if (!Number.isFinite(input.amount) || input.amount <= 0) throw new ServiceError("amount must be greater than zero", 400);
   const result = await saveEntity<CashflowEntry>("/api/v1/cashflow/entries/save", {
     branch_uuid: cashflowBranchUuid(input), entry_uuid: requiredText(input.entry_uuid, "entry_uuid"),
     ...(input.version !== undefined ? { version: input.version } : {}),
     ...(input.category_uuid_fk ? { category_uuid_fk: input.category_uuid_fk } : {}),
+    ...(input.fund_uuid_fk !== undefined ? { fund_uuid_fk: input.fund_uuid_fk } : {}),
     entry_date: requiredText(input.entry_date, "entry_date"), direction: input.direction,
     expense_group: input.direction === "expense" ? input.expense_group : null,
     amount: input.amount, currency: input.currency, description: requiredText(input.description, "description"),

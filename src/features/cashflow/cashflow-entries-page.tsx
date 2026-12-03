@@ -17,7 +17,7 @@ import { useReportBranchSelection } from "@/features/report/shared/use-report-br
 import { businessDateInputValue } from "@/lib/format";
 import { canManageCashflow } from "@/lib/permissions";
 import { internalRoute } from "@/lib/routes";
-import type { CashflowDirection, CashflowEntry, FetchCashflowEntriesParams, SaveCashflowEntryInput } from "@/services/cashflow";
+import type { CashflowDirection, CashflowEntry, CashflowFund, FetchCashflowEntriesParams, SaveCashflowEntryInput } from "@/services/cashflow";
 import { authStoreUuid, useAuthStore } from "@/stores/auth-store";
 import { useBranchStore } from "@/stores/branch-store";
 import { useCashflowStore } from "@/stores/cashflow-store";
@@ -26,8 +26,8 @@ import { useToastStore } from "@/stores/toast-store";
 import type { CashflowBranchControls } from "./cashflow-categories-page";
 import { CashflowCategoryBadges } from "./cashflow-category-badges";
 import { CashflowEntryDialog } from "./cashflow-entry-dialog";
-import { CashflowEntryTickets } from "./cashflow-entry-tickets";
-import { CashflowQuickEntry } from "./cashflow-quick-entry";
+import { CashflowEntryRows } from "./cashflow-entry-rows";
+import { CashflowFundList } from "./cashflow-fund-list";
 import { formatCashflowAmount, validCashflowDateRange } from "./cashflow-ui-utils";
 import { CashflowAccessDenied, CashflowSelectField, CashflowWorkspace } from "./cashflow-workspace";
 
@@ -78,6 +78,12 @@ function EntriesList({ branchUuid, branchLabel, branchOptions, branchLoading, br
   const save = useCashflowStore((state) => state.saveEntry);
   const remove = useCashflowStore((state) => state.removeEntry);
   const showToast = useToastStore((state) => state.show);
+  const funds = useCashflowStore((state) => state.funds);
+  const fundsBranchUuid = useCashflowStore((state) => state.fundsBranchUuid);
+  const fundsError = useCashflowStore((state) => state.fundsError);
+  const loadFunds = useCashflowStore((state) => state.loadFunds);
+  const [view, setView] = useState<"entries" | "funds">("entries");
+  const [account, setAccount] = useState<CashflowFund | null>(null);
   const setSelectedBranch = useBranchStore((state) => state.setSelectedBranch);
   const [filters, setFilters] = useState<EntryFilters>(initialFilters);
   const [dateDraft, setDateDraft] = useState(() => ({ from: initialFilters().dateFrom, to: initialFilters().dateTo }));
@@ -90,11 +96,13 @@ function EntriesList({ branchUuid, branchLabel, branchOptions, branchLoading, br
   const mounted = useRef(true);
   const visibleEntries = entriesBranchUuid === branchUuid ? entries : [];
   const visibleCategories = categoriesBranchUuid === branchUuid ? categories : [];
+  const visibleFunds = fundsBranchUuid === branchUuid ? funds : [];
   const validDates = validCashflowDateRange(dateDraft.from, dateDraft.to);
   const request = useMemo<FetchCashflowEntriesParams>(() => ({
-    branch_uuid_fk: branchUuid, date_from: filters.dateFrom, date_to: filters.dateTo, page, limit: 20,
-    direction: filters.direction, category_uuid_fk: filters.categoryUuid === "all" ? undefined : filters.categoryUuid,
-  }), [branchUuid, filters, page]);
+    branch_uuid_fk: branchUuid, page, limit: 20,
+    ...(account ? { fund_uuid: account.category_uuid } : { date_from: filters.dateFrom, date_to: filters.dateTo,
+      direction: filters.direction, category_uuid_fk: filters.categoryUuid === "all" ? undefined : filters.categoryUuid }),
+  }), [account, branchUuid, filters, page]);
 
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => { if (branchUuid) void load(request).catch(() => undefined); }, [branchUuid, request, load]);
@@ -102,8 +110,10 @@ function EntriesList({ branchUuid, branchLabel, branchOptions, branchLoading, br
     if (branchUuid) void loadCategories({ branch_uuid_fk: branchUuid, include_inactive: true }).catch(() => undefined);
   }, [branchUuid, loadCategories]);
 
+  useEffect(() => { if (branchUuid) void loadFunds(branchUuid); }, [branchUuid, loadFunds]);
+
   async function refresh() {
-    await Promise.allSettled([load(request), loadCategories({ branch_uuid_fk: branchUuid, include_inactive: true })]);
+    await Promise.allSettled([loadFunds(branchUuid), load(request), loadCategories({ branch_uuid_fk: branchUuid, include_inactive: true })]);
   }
 
   function selectCategory(categoryUuid: string) {
@@ -128,7 +138,7 @@ function EntriesList({ branchUuid, branchLabel, branchOptions, branchLoading, br
       }));
       showToast({ title: t("cashflow.entrySaved", { defaultValue: "Entry saved" }), tone: "success" });
       // A filter change reloads by itself; otherwise reload so the new row and totals show.
-      await Promise.allSettled([load({ ...request, page: 1 }), loadCategories({ branch_uuid_fk: branchUuid, include_inactive: true })]);
+      await Promise.allSettled([loadFunds(branchUuid), load({ ...request, page: 1 }), loadCategories({ branch_uuid_fk: branchUuid, include_inactive: true })]);
       return saved;
     } catch (failure: unknown) {
       if (mounted.current && isSession()) showToast({ title: t("settings.saveFailed"),
@@ -144,6 +154,7 @@ function EntriesList({ branchUuid, branchLabel, branchOptions, branchLoading, br
       await remove(deleteTarget.entry_uuid, deleteTarget.version, branchUuid);
       if (!mounted.current || !isSession()) return;
       setDeleteTarget(null);
+      void loadFunds(branchUuid);
       showToast({ title: t("cashflow.entryDeleted", { defaultValue: "Entry deleted" }), tone: "success" });
       if (visibleEntries.length === 1 && page > 1) setPage(page - 1);
       else await load(request).catch(() => undefined);
@@ -170,15 +181,23 @@ function EntriesList({ branchUuid, branchLabel, branchOptions, branchLoading, br
         <CirclePlus className="size-4" aria-hidden />{t("cashflow.addExpense")}
       </Button>
     </>}>
-    {branchError || error || entriesError || categoriesError ? <Alert variant="destructive"><AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-      <span>{branchError || error || entriesError || categoriesError}</span><Button type="button" variant="outline" size="sm" disabled={loading || !branchUuid} onClick={() => void refresh()}>{t("actions.tryAgain")}</Button>
+    {branchError || error || entriesError || categoriesError || fundsError ? <Alert variant="destructive"><AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+      <span>{branchError || error || entriesError || categoriesError || fundsError}</span><Button type="button" variant="outline" size="sm" disabled={loading || !branchUuid} onClick={() => void refresh()}>{t("actions.tryAgain")}</Button>
     </AlertDescription></Alert> : null}
 
-    <CashflowQuickEntry branchUuid={branchUuid} saving={saving || categoriesLoading} onSave={handleSave} />
+    <div className="flex gap-1 self-start rounded-lg bg-muted p-1" role="group" aria-label={t("cashflow.fund.title")}>
+      {(["entries", "funds"] as const).map((key) => <Button key={key} type="button" className="min-h-11" variant={view === key ? "default" : "ghost"}
+        aria-pressed={view === key} onClick={() => { setView(key); setAccount(null); setPage(1); }}>{t(key === "entries" ? "cashflow.nav.entries" : "cashflow.fund.title")}</Button>)}
+    </div>
 
     <div className="flex items-start gap-2 rounded-lg bg-info/10 px-3 py-2 text-xs text-muted-foreground sm:text-sm"><Info className="mt-0.5 size-4 shrink-0 text-info" aria-hidden /><p>{t("cashflow.salesAutomaticHint")}</p></div>
 
-    <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-3 sm:p-4" aria-label={t("report.filters.currentFilters")}>
+    {view === "funds" && !account ? <CashflowFundList funds={visibleFunds} onSelect={(fund) => { setPage(1); setAccount(fund); }} /> : <>
+    {account ? <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-4">
+      <div><p className="font-semibold">{account.name}</p><p className="text-sm text-muted-foreground">{t("cashflow.summaryBalance")}: {formatCashflowAmount(visibleFunds.find((row) => row.category_uuid === account.category_uuid)?.balance ?? 0, "LAK")}</p></div>
+      <Button type="button" variant="outline" className="min-h-11" onClick={() => { setPage(1); setAccount(null); }}>{t("actions.close")}</Button>
+    </div> : null}
+    {!account ?     <section className="flex flex-col gap-4 rounded-xl border border-border bg-card p-3 sm:p-4" aria-label={t("report.filters.currentFilters")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <Button type="button" variant="outline" className="min-h-11 min-w-0" aria-label={t("report.filters.openFilters")}
@@ -211,19 +230,20 @@ function EntriesList({ branchUuid, branchLabel, branchOptions, branchLoading, br
             <dd className={`truncate text-base font-bold tabular-nums sm:text-lg ${tone}`}>{loading || entriesBranchUuid !== branchUuid ? "…" : formatCashflowAmount(value ?? 0, "LAK")}</dd>
           </div>)}
       </dl>
-    </section>
+    </section> : null}
 
     {loading || entriesBranchUuid !== branchUuid ? <div className="grid gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3" role="status" aria-label={t("common.loading")}>
       {[0, 1, 2].map((key) => <Skeleton key={key} className="h-80 w-full rounded-lg" />)}
     </div> : visibleEntries.length ? <section className="flex min-w-0 flex-col gap-4" aria-label={t("cashflow.entriesTitle")}>
-      <CashflowEntryTickets entries={visibleEntries} saving={saving} onSelectCategory={selectCategory}
+      <CashflowEntryRows entries={visibleEntries} saving={saving}
         onEdit={(entry) => { setEditing(entry); setDialogOpen(true); }} onDelete={setDeleteTarget} />
       <AppPagination page={page} totalPages={totalPages} onPageChange={setPage}
         disabled={loading || saving} rangeLabel={t("cashflow.recordCount", { count: total })} />
     </section> : <EmptyState title={t("cashflow.noEntries")} description={t("cashflow.noEntriesHint")} />}
+    </>}
 
     <CashflowEntryDialog key={`${editing?.entry_uuid ?? "new"}:${newDirection}:${dialogOpen}`} branchUuid={branchUuid} branchLabel={branchLabel}
-      open={dialogOpen} saving={saving} editing={editing} initialDirection={newDirection} categories={visibleCategories}
+      open={dialogOpen} saving={saving} editing={editing} initialDirection={newDirection} categories={visibleCategories} funds={visibleFunds} initialFundUuid={account?.category_uuid}
       categoriesLoading={categoriesLoading} error={error} onOpenChange={(open) => { if (!saving) setDialogOpen(open); }} onSave={async (input) => { await handleSave(input); }} />
     <ConfirmDialog open={Boolean(deleteTarget)} onOpenChange={(open) => { if (!open && !saving) setDeleteTarget(null); }}
       title={t("cashflow.deleteEntry")} description={t("cashflow.deleteEntryHint")} cancelLabel={t("actions.cancel")}
