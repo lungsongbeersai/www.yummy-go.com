@@ -600,7 +600,7 @@ export function PaymentDialogContent({
               data-pos-keypad-ignore="true"
             >
               <div className="grid gap-1.5 md:min-h-0 md:grid-rows-[auto_minmax(0,1fr)] md:gap-3 lg:h-full">
-                <PaymentMethodSelector value={activeTab} zeroTotal={isZeroTotalPayment} />
+                <PaymentMethodSelector zeroTotal={isZeroTotalPayment} />
 
                 <div className="min-h-0">
                   <FieldGroup className="grid grid-cols-[minmax(0,1fr)_2.75rem] items-end gap-2 md:grid-cols-1 md:items-stretch md:gap-3">
