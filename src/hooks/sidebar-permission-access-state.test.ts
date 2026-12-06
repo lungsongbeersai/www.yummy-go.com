@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { menuGrantsPath } from "@/components/layout/shell-menu-helpers";
+import { canManageStorePermissions } from "@/lib/permissions";
 import {
   fetchSidebarPermissionMenu,
+  normalizeSidebarPermissionMenuResponse,
   type SidebarPermissionMenuItem,
 } from "@/services/permissions/sidebar";
 import {
@@ -59,6 +61,37 @@ describe("sidebar permission access during session refresh", () => {
     await request;
     expect(access().loading).toBe(false);
     expect(menuGrantsPath(access().menuItems, "/")).toBe(true);
+  });
+
+  it("admits a delegated branch administrator only after its own management grant is verified", async () => {
+    const path = "/settings/manage-access-permissions";
+    const grantedMenu = normalizeSidebarPermissionMenuResponse({ roles: [{ role_id: 3, menus: [{
+      menu_id: "settings", menu_path: "/setting", menu_title: "Settings", menu_is_dropdown: true,
+      sub_detail: [{ sub_id: "manage-permissions", sub_path: "/setting/manage-access-permissions",
+        sub_title: "Permissions", checked: true, sub_status: 1 }],
+    }] }] }, 3);
+    const permitted = (store = "store-1", role = 3) =>
+      canManageStorePermissions(role, menuGrantsPath(access(store, role).menuItems, path));
+    const key = sidebarMenuCacheKey("store-1", 3, "la");
+    usePermissionsSidebarStore.setState({ cache: { [key]: grantedMenu } });
+    expect(permitted()).toBe(false);
+
+    const pending = deferred<SidebarPermissionMenuItem[]>();
+    fetchMenu.mockReturnValueOnce(pending.promise);
+    const request = usePermissionsSidebarStore.getState().load("store-1", 3, "la");
+    expect(access().loading).toBe(true);
+    expect(permitted()).toBe(false);
+
+    pending.resolve(grantedMenu);
+    await request;
+    expect(access().loading).toBe(false);
+    expect(permitted()).toBe(true);
+    expect(permitted("store-2")).toBe(false);
+    expect(permitted("store-1", 4)).toBe(false);
+
+    fetchMenu.mockRejectedValueOnce(new Error("Permission verification failed"));
+    await usePermissionsSidebarStore.getState().load("store-1", 3, "la");
+    expect(permitted()).toBe(false);
   });
 
   it("keeps verified dashboard access ready during polling, then applies revocation", async () => {

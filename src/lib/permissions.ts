@@ -66,8 +66,10 @@ export function canManagePermissionMenu(status: number | null | undefined) {
   return roleStatus(status) === ROLE_STATUS.SUPER_ADMIN;
 }
 
-export function canManageStorePermissions(status: number | null | undefined) {
-  return STORE_PERMISSION_MANAGE_STATUSES.includes(roleStatus(status));
+export function canManageStorePermissions(status: number | null | undefined, hasExplicitGrant = false) {
+  const role = roleStatus(status);
+  return STORE_PERMISSION_MANAGE_STATUSES.includes(role)
+    || (role === ROLE_STATUS.BRANCH_ADMIN && hasExplicitGrant === true);
 }
 
 export function canViewSettingModule(slug: string, status: number | null | undefined) {

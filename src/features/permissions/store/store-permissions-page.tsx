@@ -14,7 +14,9 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { SettingsPageHeader } from "@/features/settings/shared/settings-page-header";
-import { canManageStorePermissions } from "@/lib/permissions";
+import { menuGrantsPath } from "@/components/layout/shell-menu-helpers";
+import { useSidebarPermissionAccess } from "@/hooks/use-sidebar-permission-access";
+import { canManageStorePermissions, ROLE_STATUS } from "@/lib/permissions";
 import { canConfigureTrialStorePermissions, resolveTrialPermissionContext, TRIAL_PERMISSION_ROLE_ID } from "@/lib/trial-store-permissions";
 import type { StorePermissionRoleTree, StorePermissionTree } from "@/services/permissions/access";
 import { useAuthStore } from "@/stores/auth-store";
@@ -112,7 +114,10 @@ export function StorePermissionsPage({ initialTrialContext }: StorePermissionsPa
   const [trialContextResult, setTrialContextResult] = useState<{ key: string; valid: boolean } | null>(null);
   const initializedTrialContext = useRef("");
   const optionsRequestId = useRef(0);
-  const allowed = canManageStorePermissions(user?.status);
+  const sidebarAccess = useSidebarPermissionAccess();
+  const permissionAccessPending = Number(user?.status) === ROLE_STATUS.BRANCH_ADMIN && sidebarAccess.loading;
+  const allowed = canManageStorePermissions(user?.status,
+    menuGrantsPath(sidebarAccess.menuItems, "/settings/manage-access-permissions"));
   const loginUuid = user?.uuid ?? "";
   const userStatus = Number(user?.status ?? 0);
   const trialContextKey = hasTrialRequest
@@ -210,8 +215,8 @@ export function StorePermissionsPage({ initialTrialContext }: StorePermissionsPa
   }, [language, loadTree, showToast, t, userStatus]);
 
   useEffect(() => {
-    if (!allowed) router.replace("/");
-  }, [allowed, router]);
+    if (!permissionAccessPending && !allowed) router.replace("/");
+  }, [allowed, permissionAccessPending, router]);
 
   useEffect(() => {
     if (!allowed || !loginUuid) return;

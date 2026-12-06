@@ -35,6 +35,18 @@ describe("branch administrator permissions", () => {
       expect(canEditBranchSettingsRow(status, "own", "own")).toBe(false);
     }
   });
+
+  it("requires an explicit permission-management grant before admitting branch administrators", () => {
+    expect(canManageStorePermissions(3)).toBe(false);
+    expect(canManageStorePermissions(3, false)).toBe(false);
+    expect(canManageStorePermissions(3, true)).toBe(true);
+    for (const status of [0, 4, 5, 6, 7, 99, null, undefined]) {
+      expect(canManageStorePermissions(status, true)).toBe(false);
+    }
+    for (const status of [1, 2]) {
+      expect(canManageStorePermissions(status, false)).toBe(true);
+    }
+  });
 });
 
 describe("canManagePayments", () => {
