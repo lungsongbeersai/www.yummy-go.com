@@ -1,6 +1,6 @@
 "use client";
 
-import { Boxes, Info, Pencil, Plus, RefreshCcw, Save, Search, Tags, Trash2 } from "lucide-react";
+import { Boxes, Info, Pencil, Plus, QrCode, RefreshCcw, Save, Search, Tags, Trash2 } from "lucide-react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { FormattedNumberInput } from "@/components/common/formatted-number-input";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -38,6 +38,7 @@ import { Input } from "@/components/ui/input";
 import {
   InputGroup,
   InputGroupAddon,
+  InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
 import {
@@ -69,6 +70,7 @@ import {
   detailGroupFieldId,
   emptySetDetailOptionGroup,
   entityLabel,
+  generateDetailCode,
   setChildOptionName,
   setChildOptionUuid,
   sizeName,
@@ -271,12 +273,29 @@ export function ProductFormDetailsSection({ form }: { form: ProductFormWorkflow 
                         </Field>
                         <Field>
                           <FieldLabel htmlFor={fieldId("code")}>{t("fields.detailCode")}</FieldLabel>
-                          <Input
-                            id={fieldId("code")}
-                            value={row.pro_detail_code}
-                            placeholder={t("fields.detailCode")}
-                            onChange={(event) => updateDetail(row.id, { pro_detail_code: event.target.value })}
-                          />
+                          <InputGroup>
+                            <InputGroupInput
+                              id={fieldId("code")}
+                              value={row.pro_detail_code}
+                              placeholder={t("fields.detailCode")}
+                              onChange={(event) => updateDetail(row.id, { pro_detail_code: event.target.value })}
+                            />
+                            <InputGroupAddon align="inline-end">
+                              <InputGroupButton
+                                type="button"
+                                size="icon-xs"
+                                aria-label={t("fields.generateCode")}
+                                title={t("fields.generateCode")}
+                                onClick={() =>
+                                  updateDetail(row.id, {
+                                    pro_detail_code: generateDetailCode(details.map((item) => item.pro_detail_code)),
+                                  })
+                                }
+                              >
+                                <QrCode />
+                              </InputGroupButton>
+                            </InputGroupAddon>
+                          </InputGroup>
                         </Field>
                         <Field data-invalid={invalid("bprice")}>
                           <FieldLabel htmlFor={fieldId("bprice")}>{t("fields.bprice")}</FieldLabel>

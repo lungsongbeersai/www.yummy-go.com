@@ -742,6 +742,19 @@ export function productHydrationKey(row: Product | null | undefined) {
   ].join("::");
 }
 
+/** A fresh EAN-13 style code (in-store prefix 20) not already used by another size. */
+export function generateDetailCode(taken: string[]): string {
+  const used = new Set(taken.map((code) => code.trim()));
+  for (;;) {
+    let body = "20";
+    for (let i = 0; i < 10; i += 1) body += Math.floor(Math.random() * 10);
+    let sum = 0;
+    for (let i = 0; i < 12; i += 1) sum += Number(body[i]) * (i % 2 === 0 ? 1 : 3);
+    const code = `${body}${(10 - (sum % 10)) % 10}`;
+    if (!used.has(code)) return code;
+  }
+}
+
 export function emptyDetail(statusSortFk: StatusSortFk = "1"): DetailRow {
   return {
     id: rid(),

@@ -751,6 +751,7 @@
     "password": "Password",
     "bprice": "Cost price",
     "detailCode": "Size code",
+    "generateCode": "Generate code",
     "phone": "Phone",
     "port": "Port",
     "price": "Price",
