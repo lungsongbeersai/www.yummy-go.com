@@ -748,6 +748,7 @@ export function emptyDetail(statusSortFk: StatusSortFk = "1"): DetailRow {
     pro_detail_uuid: "",
     size_uuid_fk: "",
     pro_detail_bprice: "0",
+    pro_detail_code: "",
     // Empty rather than "0": a sale price must be typed in, and 0 is rejected on save.
     pro_detail_sprice: "",
     pro_detail_qty_stock: "0",
@@ -828,6 +829,7 @@ export function detailFromProduct(
     pro_detail_uuid: productDetailUuid(detail),
     size_uuid_fk: detailSizeUuid(detail),
     pro_detail_bprice: String(detail.pro_detail_bprice ?? 0),
+    pro_detail_code: String(detail.pro_detail_code ?? ""),
     pro_detail_sprice: String(detail.pro_detail_sprice ?? ""),
     pro_detail_qty_stock: String(
       detail.pro_detail_qty_stock ?? detail.qty_stock ?? 0,
@@ -882,6 +884,7 @@ export function normalizeDetailsForStatus(
       pro_detail_setqty_cut_stock: row.pro_detail_setqty_cut_stock || "1",
       pro_detail_enabled: row.pro_detail_enabled || "1",
       pro_detail_bprice: row.pro_detail_bprice || "0",
+      pro_detail_code: row.pro_detail_code ?? "",
       pro_detail_sprice: row.pro_detail_sprice ?? "",
       pro_detail_qty_stock: row.pro_detail_qty_stock || "0",
       // กลุ่มตัวเลือกมีความหมายเฉพาะสินค้าแบบ Set — สลับออกจาก Set แล้วต้องล้างทิ้ง
@@ -945,6 +948,7 @@ export function buildDetailPayload(
     ...(detailUuid ? { pro_detail_uuid: detailUuid } : {}),
     size_uuid_fk: row.size_uuid_fk,
     pro_detail_bprice: numberFromFormatted(row.pro_detail_bprice),
+    pro_detail_code: (row.pro_detail_code ?? "").trim(),
     pro_detail_qty_stock: numberFromFormatted(row.pro_detail_qty_stock),
     pro_detail_stock: Number(row.pro_detail_stock),
     pro_detail_enabled: Number(row.pro_detail_enabled),

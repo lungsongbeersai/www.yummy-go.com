@@ -269,6 +269,15 @@ export function ProductFormDetailsSection({ form }: { form: ProductFormWorkflow 
                             </Button>
                           </ButtonGroup>
                         </Field>
+                        <Field>
+                          <FieldLabel htmlFor={fieldId("code")}>{t("fields.detailCode")}</FieldLabel>
+                          <Input
+                            id={fieldId("code")}
+                            value={row.pro_detail_code}
+                            placeholder={t("fields.detailCode")}
+                            onChange={(event) => updateDetail(row.id, { pro_detail_code: event.target.value })}
+                          />
+                        </Field>
                         <Field data-invalid={invalid("bprice")}>
                           <FieldLabel htmlFor={fieldId("bprice")}>{t("fields.bprice")}</FieldLabel>
                           <FormattedNumberInput

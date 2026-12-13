@@ -29,6 +29,7 @@ export interface DetailRow {
   pro_detail_uuid: string;
   size_uuid_fk: string;
   pro_detail_bprice: string;
+  pro_detail_code: string;
   pro_detail_sprice: string;
   pro_detail_qty_stock: string;
   pro_detail_stock: BinaryFlag;
