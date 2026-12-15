@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useState } from "react";
 import { ReceiptText } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
@@ -27,7 +28,10 @@ import type { PosZone } from "@/services/pos";
 import { useAuthStore } from "@/stores/auth-store";
 import { useAppStore } from "@/stores/app-store";
 import { DepositDialog } from "@/features/sales/deposit/deposit-dialog";
+import { usePosStore } from "@/stores/pos-store";
+import { useToastStore } from "@/stores/toast-store";
 import { BranchMenuQrDialog } from "./branch-menu-qr-dialog";
+import { HeldBillsDialog } from "./held-bills-dialog";
 import {
   CancelItemLoadingDialog,
   CartDiscountDialog,
@@ -117,6 +121,33 @@ export function SelectedTableCartPanelContent({
     ? counterCartItems.length > 0
     : workflow.newOrderDisplayItems.length > 0 ||
       workflow.historyItems.length > 0;
+  // พักบิล: เฉพาะร้านไม่มีโต๊ะ ใช้ได้เมื่อบิลปัจจุบันมีรายการ
+  const holdCounterOrder = usePosStore((state) => state.holdCounterOrder);
+  const showToast = useToastStore((state) => state.show);
+  const [heldBillsOpen, setHeldBillsOpen] = useState(false);
+  const [holding, setHolding] = useState(false);
+  const holdableOrderUuid =
+    isNoTableStore &&
+    workflow.currentOrderUuid &&
+    workflow.displayItems.length > 0
+      ? workflow.currentOrderUuid
+      : "";
+  const holdBill = async () => {
+    if (!holdableOrderUuid || holding) return;
+    setHolding(true);
+    try {
+      await holdCounterOrder(holdableOrderUuid);
+      showToast({ title: t("pos.holdBillDone"), tone: "success" });
+    } catch (error) {
+      showToast({
+        title: t("pos.orderFailed"),
+        description: error instanceof Error ? error.message : "",
+        tone: "error",
+      });
+    } finally {
+      setHolding(false);
+    }
+  };
   const cancellingItem = Boolean(
     workflow.actingItemUuid && workflow.itemActionTarget?.action === "cancel"
   );
@@ -365,6 +396,13 @@ export function SelectedTableCartPanelContent({
             }
             onCreateBranchMenuQr={workflow.openBranchMenuQr}
             onCreateDeposit={() => workflow.setDepositDialogOpen(true)}
+            holdBillDisabled={
+              !holdableOrderUuid || workflow.cartActionsLocked || holding
+            }
+            onHoldBill={isNoTableStore ? () => void holdBill() : undefined}
+            onOpenHeldBills={
+              isNoTableStore ? () => setHeldBillsOpen(true) : undefined
+            }
             onCustomerDisplay={() =>
               void customerDisplay.openCustomerDisplayScreen()
             }
@@ -393,6 +431,15 @@ export function SelectedTableCartPanelContent({
           open={workflow.tableQrOpen}
           table={selectedTable}
           onOpenChange={workflow.setTableQrOpen}
+        />
+      ) : null}
+      {isNoTableStore ? (
+        <HeldBillsDialog
+          currentOrderUuid={
+            workflow.cartActionsLocked ? undefined : holdableOrderUuid || undefined
+          }
+          open={heldBillsOpen}
+          onOpenChange={setHeldBillsOpen}
         />
       ) : null}
       <BranchMenuQrDialog

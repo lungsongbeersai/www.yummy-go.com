@@ -318,6 +318,30 @@ export interface CreateOrderResponse extends ApiEntity {
   order_uuid?: string;
 }
 
+// พักบิล (ร้านไม่มีโต๊ะ): บิลที่พักยังเป็น order_check_bill = 1 แต่ backend
+// ข้ามมันตอนหา "บิลเปิดปัจจุบัน" ของแคชเชียร์
+export interface HeldOrder extends ApiEntity {
+  order_uuid: string;
+  order_invoice?: string;
+  order_hold: number;
+  order_qty: number;
+  order_total: number;
+  order_grand_total: number;
+  order_paid_total: number;
+}
+
+export interface HeldOrdersResponse extends ApiEntity {
+  status: string;
+  message: string;
+  orders: HeldOrder[];
+}
+
+export interface HeldOrderActionResponse extends HeldOrder {
+  status: string;
+  message: string;
+  branch_uuid_fk?: string;
+}
+
 export interface InitOrderWithoutTableInput extends ApiEntity {
   branch_uuid_fk: string;
   order_source: OrderSource;

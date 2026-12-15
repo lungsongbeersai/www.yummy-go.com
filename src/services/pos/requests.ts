@@ -35,6 +35,8 @@ import type {
   FetchPosParams,
   GetProdItemParams,
   InitOrderWithoutTableInput,
+  HeldOrderActionResponse,
+  HeldOrdersResponse,
   InitOrderWithoutTableResponse,
   ItemDiscountInput,
   ItemDiscountResponse,
@@ -120,6 +122,19 @@ export function createOrder(input: CreateOrderInput) {
 export function initOrderWithoutTable(input: InitOrderWithoutTableInput) {
   return apiRequest<InitOrderWithoutTableResponse>("post", "/api/v1/posAll/init_order_without_table", { data: input });
 }
+
+export const holdOrder = (orderUuid: string) =>
+  apiRequest<HeldOrderActionResponse>("post", "/api/v1/posAll/hold_order", {
+    data: { order_uuid: orderUuid }
+  });
+
+export const fetchHeldOrders = () =>
+  apiRequest<HeldOrdersResponse>("get", "/api/v1/posAll/held_orders");
+
+export const resumeHeldOrder = (orderUuid: string) =>
+  apiRequest<HeldOrderActionResponse>("post", "/api/v1/posAll/resume_held_order", {
+    data: { order_uuid: orderUuid }
+  });
 
 export const updateOrderItemQty = (input: UpdateQtyInput) =>
   apiRequest<UpdateQtyResponse>("patch", "/api/v1/posAll/order_item/update_qty", { data: input });

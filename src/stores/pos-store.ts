@@ -17,6 +17,7 @@ import type {
   CateWithProducts,
   ConfirmToKitchenPendingQuery,
   ConfirmOrderItemServedInput,
+  HeldOrder,
   ConfirmToKitchenInput,
   ConfirmToKitchenResponse,
   CreateOrderInput,
@@ -256,6 +257,11 @@ interface PosState {
   ) => Promise<CartOrder | CartOrder[] | null>;
   createOrder: (input: CreateOrderInput) => Promise<CreateOrderResponse>;
   initOrderWithoutTable: (input: InitOrderWithoutTableInput) => Promise<InitOrderWithoutTableResponse>;
+  // พักบิล (ร้านไม่มีโต๊ะ): เคลียร์ counterOrderUuid เพื่อให้หน้าออเดอร์เปิดบิลใหม่เอง
+  holdCounterOrder: (orderUuid: string) => Promise<void>;
+  loadHeldOrders: () => Promise<HeldOrder[]>;
+  // ถ้ามีบิลปัจจุบันที่มีรายการ (currentOrderUuid) จะพักให้ก่อนแล้วค่อยเรียกบิลที่เลือก
+  resumeHeldOrder: (orderUuid: string, currentOrderUuid?: string) => Promise<void>;
   updateQty: (input: UpdateQtyInput) => ReturnType<typeof posService.updateOrderItemQty>;
   applyItemDiscount: (input: ItemDiscountInput) => ReturnType<typeof posService.applyItemDiscount>;
   applyBillDiscount: (input: BillDiscountInput) => ReturnType<typeof posService.applyBillDiscount>;
@@ -657,6 +663,31 @@ export const usePosStore = create<PosState>((set, get) => ({
       return result;
     } catch (error) {
       if (isCurrentSession()) set({ error: errorMessage(error) });
+      throw error;
+    }
+  },
+  holdCounterOrder: async (orderUuid) => {
+    const isCurrentSession = createSessionGuard();
+    await posService.holdOrder(orderUuid);
+    if (isCurrentSession()) set({ counterOrderUuid: "" });
+  },
+  loadHeldOrders: async () => {
+    const result = await posService.fetchHeldOrders();
+    return Array.isArray(result.orders) ? result.orders : [];
+  },
+  resumeHeldOrder: async (orderUuid, currentOrderUuid) => {
+    const isCurrentSession = createSessionGuard();
+    let parkedCurrent = false;
+    if (currentOrderUuid && currentOrderUuid !== orderUuid) {
+      await posService.holdOrder(currentOrderUuid);
+      parkedCurrent = true;
+    }
+    try {
+      const result = await posService.resumeHeldOrder(orderUuid);
+      if (isCurrentSession()) set({ counterOrderUuid: textValue(result.order_uuid) });
+    } catch (error) {
+      // บิลปัจจุบันถูกพักไปแล้ว: ปล่อยให้หน้าออเดอร์เปิดบิลใหม่แทนที่จะชี้บิลที่พักอยู่
+      if (parkedCurrent && isCurrentSession()) set({ counterOrderUuid: "" });
       throw error;
     }
   },

@@ -5,8 +5,10 @@ import {
   BookOpen,
   Check,
   CreditCard,
+  Archive,
   Monitor,
   MoreHorizontal,
+  PauseCircle,
   QrCode,
   ShoppingCart,
   Shuffle,
@@ -40,6 +42,7 @@ export function CartSummaryDock({
   compact = false,
   confirming,
   discountPending,
+  holdBillDisabled = false,
   neutral = false,
   newOrderCount,
   onBillDiscount,
@@ -49,6 +52,8 @@ export function CartSummaryDock({
   onCreateEmployeeOrder,
   onCreateDeposit,
   onCustomerDisplay,
+  onHoldBill,
+  onOpenHeldBills,
   onPayBill,
   onPaySplitSelection,
   onTableActions,
@@ -66,6 +71,7 @@ export function CartSummaryDock({
   compact?: boolean;
   confirming: boolean;
   discountPending: boolean;
+  holdBillDisabled?: boolean;
   neutral?: boolean;
   newOrderCount: number;
   onBillDiscount: () => void;
@@ -75,6 +81,9 @@ export function CartSummaryDock({
   onCreateEmployeeOrder?: () => void;
   onCreateDeposit?: () => void;
   onCustomerDisplay: () => void;
+  // พักบิล (ร้านไม่มีโต๊ะเท่านั้น)
+  onHoldBill?: () => void;
+  onOpenHeldBills?: () => void;
   onPayBill: () => void;
   onPaySplitSelection?: () => void;
   onTableActions?: () => void;
@@ -319,6 +328,21 @@ export function CartSummaryDock({
                 <DropdownMenuItem onSelect={onCreateDeposit}>
                   <Wine data-icon="inline-start" />
                   <span>{t("deposit.createTitle")}</span>
+                </DropdownMenuItem>
+              ) : null}
+              {onHoldBill ? (
+                <DropdownMenuItem
+                  disabled={actionsDisabled || holdBillDisabled}
+                  onSelect={onHoldBill}
+                >
+                  <PauseCircle data-icon="inline-start" />
+                  <span>{t("pos.holdBill")}</span>
+                </DropdownMenuItem>
+              ) : null}
+              {onOpenHeldBills ? (
+                <DropdownMenuItem onSelect={onOpenHeldBills}>
+                  <Archive data-icon="inline-start" />
+                  <span>{t("pos.heldBills")}</span>
                 </DropdownMenuItem>
               ) : null}
               <DropdownMenuItem
