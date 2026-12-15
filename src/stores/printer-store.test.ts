@@ -929,7 +929,7 @@ describe("printer store", () => {
     expect(dispatchPrintJobMock).toHaveBeenCalledWith(job, expect.objectContaining({ agent_id: "local-agent", device_code: "LOCAL" }));
   });
 
-  it("tests an offline shared TCP printer through the requesting desktop Agent", async () => {
+  it("tests an offline LAN shared TCP printer through the requesting desktop Agent", async () => {
     const localAgent = {
       agent_id: "mac-agent",
       agent_name: "MacBook Agent",
@@ -960,6 +960,7 @@ describe("printer store", () => {
         role_codes: ["kitchen"],
         cate_uuid_fk: ["category-1"],
         is_shared: true,
+        access_mode: "LAN",
         agent_online: false,
         agent_id: remoteJob.agent_id,
         agent_name: remoteJob.agent_name,
@@ -1012,6 +1013,25 @@ describe("printer store", () => {
     dispatchPrintJobMock.mockReset().mockResolvedValue();
     return { printer, job, input };
   }
+
+  it.each([false, true])("preserves the INTERNET TCP printer owner when the connected desktop is the owner: %s", async (isOwner) => {
+    const { printer, job, input } = printerTestFixture("tcp://192.168.1.111:9100");
+    const ownerJob: PrintJob = { ...job, agent_url: "http://192.168.1.103:7777" };
+    const localAgent = isOwner
+      ? { agent_id: "saved-agent", device_code: "saved-device", agent_name: "Owner Agent" }
+      : { agent_id: "support-agent", device_code: "support-device", agent_name: "Support Agent" };
+    const internetPrinter: Printer = { ...printer, is_shared: true, access_mode: "INTERNET", agent_url: ownerJob.agent_url };
+    usePrinterStore.setState({ printers: [internetPrinter] });
+    buildTestJobMock.mockResolvedValueOnce({ data: { job: ownerJob, printer: {} } });
+    getLocalAgentInfoMock.mockResolvedValueOnce(localAgent);
+
+    await expect(usePrinterStore.getState().test(input)).resolves.toBeNull();
+
+    expect(dispatchPrintJobMock).toHaveBeenCalledExactlyOnceWith(ownerJob, localAgent);
+    expect(dispatchPrintJobMock.mock.calls[0][0]).toBe(ownerJob);
+    expect(usePrinterStore.getState()).toMatchObject({ printing: false, error: null, printers: [internetPrinter] });
+    expect(renderMobileEscpos).not.toHaveBeenCalled();
+  });
 
   it.each(["cups:Receipt", "tcp://192.168.1.20:9100"])(
     "prepares a saved %s test alongside one live Agent check without rediscovering printers",
@@ -1188,8 +1208,8 @@ describe("printer store", () => {
     expect(dispatchPrintJobMock).not.toHaveBeenCalled();
   });
 
-  it("uses the local Agent for an offline shared TCP drawer without changing the selected address", async () => {
-    const { input, job } = drawerFixture({ is_shared: true, agent_online: false });
+  it("uses the local Agent for an offline LAN shared TCP drawer without changing the selected address", async () => {
+    const { input, job } = drawerFixture({ is_shared: true, access_mode: "LAN", agent_online: false });
     const agent = { agent_id: "local-agent", agent_name: "Local", device_code: "local-device", agent_url: "http://192.168.1.5:7777" };
     usePrinterStore.setState({ agent });
     buildTestJobMock.mockResolvedValueOnce({ data: { job, printer: {}, routing_warning: "Duplicate address", cash_drawer_enabled: true } });
@@ -1197,6 +1217,17 @@ describe("printer store", () => {
     expect(dispatchCashDrawerMock).toHaveBeenCalledExactlyOnceWith({
       ...job, agent_id: agent.agent_id, agent_name: agent.agent_name, device_code: agent.device_code, agent_url: agent.agent_url,
     }, agent);
+    expect(dispatchPrintJobMock).not.toHaveBeenCalled();
+  });
+
+  it("preserves the INTERNET TCP drawer owner instead of targeting the requesting desktop", async () => {
+    const { input, job } = drawerFixture({ is_shared: true, access_mode: "INTERNET" });
+    usePrinterStore.setState({ agent: { agent_id: "support-agent", device_code: "support-device", agent_name: "Support Agent" } });
+
+    await expect(usePrinterStore.getState().testDrawer(input)).resolves.toEqual({ routingWarning: null, cashDrawerEnabled: true });
+
+    expect(dispatchCashDrawerMock).toHaveBeenCalledExactlyOnceWith(job);
+    expect(dispatchCashDrawerMock.mock.calls[0][0]).toBe(job);
     expect(dispatchPrintJobMock).not.toHaveBeenCalled();
   });
 

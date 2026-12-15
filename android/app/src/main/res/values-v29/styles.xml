@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Force Dark is available from Android 10; keep shared theme values inherited. -->
+    <style name="AppTheme" parent="Base.AppTheme">
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+
+    <style name="AppTheme.NoActionBar" parent="Base.AppTheme.NoActionBar">
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>

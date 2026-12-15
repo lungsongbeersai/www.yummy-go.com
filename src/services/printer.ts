@@ -99,6 +99,7 @@ export type {
 
 export { completePrinterSelfTest, getPrinterSelfTestStatus, printPrinterSelfTest } from "@/services/printer/self-test";
 export { getPrinterReadiness } from "@/services/printer/diagnostics";
+export { printerOwnerMatches, printerSelfTestOwner, isDesktopOwnedInternetTcpPrinter } from "@/lib/printer-diagnostic-target";
 
 export {
   SUNMI_PRINTER_INTERFACE,

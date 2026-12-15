@@ -36,7 +36,10 @@ const config: CapacitorConfig = {
   ios: {
     appendUserAgent: "YummyGoCapacitoriOS",
     backgroundColor: "#16a34a",
-    contentInset: "automatic",
+    // The web layer pads for the notch itself via env(safe-area-inset-*).
+    // "automatic" also insets the WebView under the UIScene lifecycle,
+    // doubling the top gap; "never" keeps the page edge-to-edge.
+    contentInset: "never",
   },
 
   plugins: {

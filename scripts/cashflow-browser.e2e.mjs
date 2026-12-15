@@ -226,12 +226,7 @@ async function startFrontend() {
   for (const folder of ["public", "node_modules", "assets", "scripts"]) {
     if (existsSync(join(frontend, folder)) && !existsSync(join(project, folder))) await symlink(join(frontend, folder), join(project, folder), "dir");
   }
-  // Native83's existing compatibility pass requires flattened CSS nesting.
-  // Match production Tailwind optimization in this disposable dev workspace.
-  const postcssFile = join(project, "postcss.config.mjs");
-  const postcssConfig = await readFile(postcssFile, "utf8");
-  assert(postcssConfig.includes('"@tailwindcss/postcss": {}'));
-  await writeFile(postcssFile, postcssConfig.replace('"@tailwindcss/postcss": {}', '"@tailwindcss/postcss": { optimize: true }'));
+  // Use the checked-in PostCSS config, including its native compatibility passes.
   nextProcess = spawn(process.execPath, [join(frontend, "node_modules/next/dist/bin/next"), "dev", project, "--webpack", "--hostname", "127.0.0.1", "--port", "3231"], {
     cwd: project, env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1", NEXT_PUBLIC_BASE_URL: apiOrigin,
       NEXT_PUBLIC_API_URL: apiOrigin, NEXT_PUBLIC_SOCKET_URL: apiOrigin, NEXT_PUBLIC_PRINTER_AGENT_URL: apiOrigin }, stdio: ["ignore", "pipe", "pipe"],

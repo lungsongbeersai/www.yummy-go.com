@@ -15,6 +15,7 @@ export interface PrinterSelfTestInput {
   connect_type: "tcp" | "usb" | "sunmi";
   interface_value: string;
   command_profile?: PrinterSelfTestCommandProfile;
+  access_mode?: PrinterAccessMode;
   expected_agent_id?: string;
   expected_device_code?: string;
   self_test_id?: string;

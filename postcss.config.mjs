@@ -1,24 +1,19 @@
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 
-const legacyWebViewOpacity = fileURLToPath(
-  new URL("./scripts/postcss-legacy-webview-opacity.cjs", import.meta.url)
-);
-const legacyWebViewLayers = fileURLToPath(
-  new URL("./scripts/postcss-legacy-webview-layers.cjs", import.meta.url)
-);
-const legacyWebViewGeometry = fileURLToPath(
-  new URL("./scripts/postcss-legacy-webview-geometry.cjs", import.meta.url)
-);
-const legacyWebViewLayout = fileURLToPath(
-  new URL("./scripts/postcss-legacy-webview-layout.cjs", import.meta.url)
-);
-const legacyWebView83 = fileURLToPath(
-  new URL("./scripts/postcss-legacy-webview-83.cjs", import.meta.url)
-);
+// Turbopack emits new URL(..., import.meta.url) targets as standalone assets.
+// Its worker runs at the project root, while import.meta.url points into .next.
+// Keep plugins at their source paths so Node can resolve their sibling helpers.
+const scriptsDirectory = join(process.cwd(), "scripts");
+const legacyWebViewOpacity = join(scriptsDirectory, "postcss-legacy-webview-opacity.cjs");
+const legacyWebViewLayers = join(scriptsDirectory, "postcss-legacy-webview-layers.cjs");
+const legacyWebViewGeometry = join(scriptsDirectory, "postcss-legacy-webview-geometry.cjs");
+const legacyWebViewLayout = join(scriptsDirectory, "postcss-legacy-webview-layout.cjs");
+const legacyWebView83 = join(scriptsDirectory, "postcss-legacy-webview-83.cjs");
 
 const config = {
   plugins: {
-    "@tailwindcss/postcss": {},
+    // The native compatibility passes require nesting to be flattened in dev too.
+    "@tailwindcss/postcss": { optimize: { minify: process.env.NODE_ENV === "production" } },
     [legacyWebViewLayout]: {},
     [legacyWebViewOpacity]: {},
     [legacyWebViewGeometry]: {},

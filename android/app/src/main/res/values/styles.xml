@@ -2,13 +2,10 @@
 <resources>
 
     <!-- Theme หลัก -->
-    <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
+    <style name="Base.AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
         <item name="colorPrimary">@color/colorPrimary</item>
         <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
         <item name="colorAccent">@color/colorAccent</item>
-
-        <!-- ป้องกัน Android บังคับเปลี่ยนสี -->
-        <item name="android:forceDarkAllowed">false</item>
 
         <!-- Theme สำหรับเลือกวันที่ -->
         <item name="android:datePickerDialogTheme">
@@ -23,7 +20,7 @@
 
 
     <!-- Theme หน้าหลักของ Capacitor -->
-    <style name="AppTheme.NoActionBar"
+    <style name="Base.AppTheme.NoActionBar"
         parent="Theme.AppCompat.Light.NoActionBar">
 
         <item name="android:windowNoTitle">true</item>
@@ -41,8 +38,6 @@
         <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
         <item name="colorAccent">@color/colorAccent</item>
 
-        <item name="android:forceDarkAllowed">false</item>
-
         <item name="android:datePickerDialogTheme">
             @style/YummyGoDatePickerDialog
         </item>
@@ -51,6 +46,10 @@
             @style/YummyGoDatePickerDialog
         </item>
     </style>
+
+    <!-- API-specific themes inherit these shared values without replacing them. -->
+    <style name="AppTheme" parent="Base.AppTheme" />
+    <style name="AppTheme.NoActionBar" parent="Base.AppTheme.NoActionBar" />
 
 
     <!-- Theme ของกล่องเลือกวันที่ -->

@@ -2,7 +2,8 @@ import axios from "axios";
 import { AGENT_URL } from "@/config/printer-agent";
 import { ServiceError } from "@/lib/api";
 import { isCapacitorMobileApp } from "@/lib/capacitor-platform";
-import { getLocalAgentInfo } from "@/services/printer/agent-transport";
+import { getLocalAgentInfo, resolvePrinterDeviceIdentity } from "@/services/printer/agent-transport";
+import { printerOwnerMatches } from "@/lib/printer-diagnostic-target";
 import {
   AGENT_SECRET,
   agentBase,
@@ -228,9 +229,22 @@ export async function printPrinterSelfTest(
   }
   const commandProfile = printerSelfTestCommandProfile(input.command_profile);
   const interfaceValue = selfTestInterface(input);
+  // A saved Internet endpoint belongs to its owner network; repeated private
+  // IPs on this terminal's LAN must never become a diagnostic destination.
+  if (input.access_mode === "INTERNET" && (!textValue(input.expected_agent_id) || !textValue(input.expected_device_code))) {
+    throw notSentError("The owning printer identity is required for INTERNET diagnostics.", 409);
+  }
   if (isCapacitorMobileApp()) {
     if (input.connect_type === "usb") {
       throw notSentError("Printer self-test in the mobile app requires Wi-Fi/LAN.", 501);
+    }
+    if (input.access_mode === "INTERNET") {
+      const identity = await resolvePrinterDeviceIdentity();
+      if (!identity.ok || identity.connected === false || !printerOwnerMatches({
+        agent_id: input.expected_agent_id, device_code: input.expected_device_code,
+      }, identity.agent)) {
+        throw notSentError("Use the printer's owning device to run INTERNET diagnostics.", 409);
+      }
     }
     try {
       if (input.command_profile === undefined) await printMobilePrinterSelfTestOverTcp(interfaceValue);

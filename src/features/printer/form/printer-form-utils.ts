@@ -19,6 +19,9 @@ import type {
 import type { Category } from "@/services/category";
 import type { Zone } from "@/services/zone";
 import { cn } from "@/lib/utils";
+import { printerOwnerMatches, printerSelfTestOwner } from "@/lib/printer-diagnostic-target";
+
+export { printerOwnerMatches } from "@/lib/printer-diagnostic-target";
 
 export type ConnectType = "usb" | "tcp" | "sunmi";
 
@@ -30,11 +33,6 @@ export function canShareWindowsUsbPrinter(target: Pick<Printer, "interface_value
   return /^win:[^\r\n\0]+$/.test(target.interface_value) && Boolean(target.interface_value.slice(4).trim()) &&
     target.print_mode === "windows_agent" && Boolean(target.agent_id?.trim() && target.device_code?.trim()) &&
     !["mobile", "desktop", "browser", SUNMI_PRINTER_AGENT_ID].includes(target.agent_id?.trim().toLowerCase() ?? "");
-}
-
-export function printerOwnerMatches(left: Pick<AgentInfo, "agent_id" | "device_code">, right: Pick<AgentInfo, "agent_id" | "device_code"> | null): boolean {
-  return Boolean(left.agent_id?.trim() && left.device_code?.trim()) &&
-    left.agent_id === right?.agent_id && left.device_code === right?.device_code;
 }
 
 export function printerOwnerAgentUrl(owner: AgentInfo, currentAgent: AgentInfo | null, savedAgentUrl: string): string {
@@ -69,6 +67,9 @@ export function printerSelfTestTarget({
   availableUsbPrinters,
   builtinAgent,
   expectedDeviceCode,
+  accessMode,
+  owner,
+  agent,
 }: {
   connectType: ConnectType;
   interfaceValue: string;
@@ -77,6 +78,9 @@ export function printerSelfTestTarget({
   availableUsbPrinters: SearchPrinterResult[];
   builtinAgent?: AgentInfo | null;
   expectedDeviceCode?: string;
+  accessMode?: PrinterAccessMode;
+  owner?: Pick<Printer, "agent_id" | "device_code">;
+  agent?: AgentInfo | null;
 }): PrinterSelfTestInput | null {
   if (connectType === "sunmi") {
     if (!builtinAgent?.supports_sunmi_builtin || !builtinAgent.device_code ||
@@ -88,6 +92,8 @@ export function printerSelfTestTarget({
       expected_device_code: builtinAgent.device_code,
     };
   }
+  const identity = printerSelfTestOwner({ ...owner, access_mode: accessMode }, agent);
+  if (!identity) return null;
   if (connectType === "usb") {
     const selected = interfaceValue.trim();
     // A saved USB queue can belong to another computer. Only target a queue
@@ -96,7 +102,7 @@ export function printerSelfTestTarget({
       !/^(cups|win):\S/i.test(selected) ||
       !availableUsbPrinters.some((printer) => printer.interface_value === selected)
     ) return null;
-    return { connect_type: "usb", interface_value: selected };
+    return { connect_type: "usb", interface_value: selected, ...identity };
   }
 
   const address = ip.trim();
@@ -111,6 +117,7 @@ export function printerSelfTestTarget({
   return {
     connect_type: "tcp",
     interface_value: `tcp://${address}:${targetPort}`,
+    ...identity,
   };
 }
 // ค่าเลือกในฟอร์ม เพิ่ม "OFF" เหนือ PrinterMappingType จริง (ZONE/CATEGORY) เพื่อแทนสถานะ

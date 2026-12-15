@@ -510,6 +510,9 @@ export function usePrinterForm() {
     port,
     availableUsbPrinters: found,
     builtinAgent,
+    accessMode: editing?.access_mode === "INTERNET" ? "INTERNET" : accessMode,
+    owner: editing?.access_mode === "INTERNET" ? editing : owner,
+    agent,
     expectedDeviceCode: isEditing && baseline.connectType === "sunmi" ? baseline.deviceCode : undefined,
   });
   const canSelfTest = Boolean(selfTestTarget) && !pendingSelfTest && !recordMissing && !loading && !saving && !searching && !printing;

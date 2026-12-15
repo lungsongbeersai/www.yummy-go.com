@@ -24,6 +24,7 @@ import {
   getPrinterReadiness,
   getPrinterDeliveryState,
   isBrowserPrinterAgentId,
+  isDesktopOwnedInternetTcpPrinter,
   rememberNativePrinterDeviceCode,
   migrateMobilePrinterDevice,
   registerPrinterAgent,
@@ -196,8 +197,11 @@ function localSharedTcpTestJob(
 ) {
   const agentId = textValue(agent?.agent_id);
   const deviceCode = textValue(agent?.device_code);
+  // Private printer IPs can repeat across sites. INTERNET tests must keep the
+  // saved owner so a requesting desktop cannot print to its own unrelated LAN.
   if (
     printer?.is_shared !== true ||
+    printer.access_mode === "INTERNET" ||
     textValue(printer.connect_type).toLowerCase() !== "tcp" ||
     !/^tcp:\/\//i.test(textValue(job.interface_value)) ||
     !agentId ||
@@ -836,6 +840,9 @@ export const usePrinterStore = create<PrinterState>((set, get) => ({
 
       const selectedConnectType = textValue(selectedPrinter?.connect_type).toLowerCase();
       const isNativeApp = Capacitor.isNativePlatform();
+      if (isNativeApp && isDesktopOwnedInternetTcpPrinter(selectedPrinter)) {
+        throw new Error("Use the printer's owning desktop to run INTERNET printer diagnostics.");
+      }
       const nativeTcpPrinter =
         isNativeApp && selectedConnectType === "tcp";
       const builtinPrinter = isSunmiBuiltinPrinterTarget(selectedPrinter) || input.connect_type === "sunmi";
@@ -970,6 +977,9 @@ export const usePrinterStore = create<PrinterState>((set, get) => ({
       const selectedConnectType = textValue(selectedPrinter?.connect_type).toLowerCase();
       const nativeTcpPrinter =
         Capacitor.isNativePlatform() && selectedConnectType === "tcp";
+      if (Capacitor.isNativePlatform() && isDesktopOwnedInternetTcpPrinter(selectedPrinter)) {
+        throw new Error("Use the printer's owning desktop to run INTERNET printer diagnostics.");
+      }
 
       phase = "resolvePrinterDeviceContext";
 

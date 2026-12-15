@@ -1,5 +1,6 @@
 import type { Category } from "@/services/category";
 import { SUNMI_PRINTER_INTERFACE } from "@/config/sunmi-printer";
+import { printerSelfTestOwner } from "@/lib/printer-diagnostic-target";
 import type {
   Printer,
   PrinterCategory,
@@ -199,7 +200,8 @@ export function savedPrinterSelfTestTarget(printer: Printer, agent: AgentInfo | 
       expected_agent_id: builtinAgent.agent_id, expected_device_code: builtinAgent.device_code,
     };
   if (connectType === "tcp" && /^tcp:\/\//i.test(interfaceValue)) {
-    return { connect_type: "tcp", interface_value: interfaceValue };
+    const identity = printerSelfTestOwner(printer, agent);
+    return identity ? { connect_type: "tcp", interface_value: interfaceValue, ...identity } : null;
   }
   // USB queue names are not unique across computers. A self-test always uses
   // this terminal's Agent, so the saved owner must match its full identity.
