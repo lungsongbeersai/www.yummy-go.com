@@ -1,16 +1,16 @@
 {
   "android": {
     "enabled": true,
-    "latestVersion": "1.0.12",
-    "latestBuild": 13,
-    "forceUpdate": false,
+    "latestVersion": "2.0.0",
+    "latestBuild": 14,
+    "forceUpdate": true,
     "storeUrl": "https://play.google.com/store/apps/details?id=com.yummygo.app",
     "nativeStoreUrl": "market://details?id=com.yummygo.app"
   },
   "ios": {
     "enabled": true,
-    "latestVersion": "1.4",
-    "latestBuild": 6,
+    "latestVersion": "2.0.0",
+    "latestBuild": 14,
     "forceUpdate": false,
     "storeUrl": "https://apps.apple.com/la/app/yummy-go/id6792033783",
     "nativeStoreUrl": "itms-apps://apps.apple.com/la/app/yummy-go/id6792033783"
